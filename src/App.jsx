@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { Layers } from 'lucide-react';
 import { V1Page } from './variants/v1/V1Page';
 import { V2Page } from './variants/v2/V2Page';
 import { LoginPage } from './components/LoginPage';
@@ -69,21 +68,12 @@ export default function App() {
       setRoute('dashboard');
       window.scrollTo(0, 0);
     } else {
-      const search = nextVariant === 'v2' ? '?v=2' : '?v=1';
+      const search = nextVariant === 'v2' ? '?v=2' : '';
       window.history.pushState({}, '', buildAppUrl('/', search));
       setVariant(nextVariant);
       setRoute('home');
       window.scrollTo(0, 0);
     }
-  };
-
-  const switchVariant = (nextVariant) => {
-    setHasSeenIntro(true);
-    const search = nextVariant === 'v2' ? '?v=2' : '?v=1';
-    window.history.pushState({}, '', buildAppUrl('/', search));
-    setVariant(nextVariant);
-    setRoute('home');
-    window.scrollTo(0, 0);
   };
 
   if (route === 'login') {
@@ -104,47 +94,12 @@ export default function App() {
     );
   }
 
-  return (
-    <>
-      {variant === 'v2' ? (
-        <V2Page onOpenLogin={() => navigateTo('login')} />
-      ) : (
-        <V1Page
-          showIntro={!hasSeenIntro}
-          onOpenLogin={() => navigateTo('login')}
-        />
-      )}
-
-      {/* Floating Variant Switcher Pill (V1 / V2) */}
-      <div
-        aria-label="Pilih variasi desain landing page"
-        className="fixed bottom-4 left-4 z-50 inline-flex items-center gap-1 rounded-full border border-white/20 bg-edu-ocean-deep/90 p-1 text-white shadow-glow backdrop-blur-xl"
-      >
-        <span className="hidden sm:inline-flex items-center gap-1.5 pl-2.5 pr-1 text-[10px] font-bold uppercase tracking-wider text-white/70">
-          <Layers className="h-3 w-3 text-edu-sun" />
-          <span>Versi</span>
-        </span>
-        {[
-          { id: 'v1', label: 'V1' },
-          { id: 'v2', label: 'V2' },
-        ].map((item) => {
-          const isActive = variant === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => switchVariant(item.id)}
-              className={`rounded-full px-3 py-1 text-[11px] font-extrabold transition-all ${
-                isActive
-                  ? 'bg-edu-sun text-edu-ink shadow-sm'
-                  : 'text-white/75 hover:text-white'
-              }`}
-            >
-              {item.label}
-            </button>
-          );
-        })}
-      </div>
-    </>
+  return variant === 'v2' ? (
+    <V2Page onOpenLogin={() => navigateTo('login')} />
+  ) : (
+    <V1Page
+      showIntro={!hasSeenIntro}
+      onOpenLogin={() => navigateTo('login')}
+    />
   );
 }
