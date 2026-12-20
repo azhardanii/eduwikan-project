@@ -1,105 +1,52 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { V1Page } from './variants/v1/V1Page';
 import { V2Page } from './variants/v2/V2Page';
+import { V3Page } from './variants/v3/V3Page';
 import { LoginPage } from './components/LoginPage';
-import { MemberDashboard } from './components/MemberDashboard';
+import { MemberApp } from './app/member/MemberApp';
+import { AdminApp } from './app/admin/AdminApp';
+import { navigate, useLocation } from './router';
 
-const BASE_PATH = (import.meta.env.BASE_URL || '/').replace(/\/+$/, '');
-
-function getSubPath() {
-  if (typeof window === 'undefined') return '/';
-  const pathname = window.location.pathname || '/';
-  if (BASE_PATH && pathname.startsWith(BASE_PATH)) {
-    return pathname.slice(BASE_PATH.length) || '/';
-  }
-  return pathname;
-}
-
-function getInitialRoute() {
-  if (typeof window === 'undefined') return 'home';
-  const subPath = getSubPath();
-  if (subPath === '/dashboard' || window.location.hash === '#/dashboard') {
-    return 'dashboard';
-  }
-  if (subPath === '/login' || window.location.hash === '#/login') {
-    return 'login';
-  }
-  return 'home';
-}
-
-function getInitialVariant() {
-  if (typeof window === 'undefined') return 'v1';
-  const params = new URLSearchParams(window.location.search);
-  const v = params.get('v');
+/**
+ * Routes
+ *   /            landing (default v1; ?v=2 and ?v=3 for the other variants)
+ *   /login       Google-only login (no register page: accounts come from purchases)
+ *   /dashboard/* member area
+ *   /admin/*     admin panel
+ */
+function getVariant(search) {
+  const v = new URLSearchParams(search).get('v');
   if (v === '2' || v === 'v2') return 'v2';
+  if (v === '3' || v === 'v3') return 'v3';
   return 'v1';
 }
 
-function buildAppUrl(subPath, search = '') {
-  const cleanSub = subPath.startsWith('/') ? subPath : `/${subPath}`;
-  return `${BASE_PATH}${cleanSub}${search}`;
-}
-
 export default function App() {
-  const [route, setRoute] = useState(getInitialRoute);
-  const [variant, setVariant] = useState(getInitialVariant);
-  const [hasSeenIntro, setHasSeenIntro] = useState(
-    () => getInitialRoute() !== 'home' || getInitialVariant() !== 'v1'
-  );
+  const { path, search } = useLocation();
+  // The old landing page (now v3) keeps its splash intro, only on a direct first visit.
+  const [showIntro] = useState(() => path === '/' && getVariant(search) === 'v3');
 
-  useEffect(() => {
-    const onPopState = () => {
-      setRoute(getInitialRoute());
-      setVariant(getInitialVariant());
-    };
-    window.addEventListener('popstate', onPopState);
-    return () => window.removeEventListener('popstate', onPopState);
-  }, []);
+  const openLogin = () => navigate('/login');
+  const logout = () => navigate('/login');
 
-  const navigateTo = (target, nextVariant = variant) => {
-    if (target === 'login') {
-      setHasSeenIntro(true);
-      window.history.pushState({}, '', buildAppUrl('/login'));
-      setRoute('login');
-      window.scrollTo(0, 0);
-    } else if (target === 'dashboard') {
-      setHasSeenIntro(true);
-      window.history.pushState({}, '', buildAppUrl('/dashboard'));
-      setRoute('dashboard');
-      window.scrollTo(0, 0);
-    } else {
-      const search = nextVariant === 'v2' ? '?v=2' : '';
-      window.history.pushState({}, '', buildAppUrl('/', search));
-      setVariant(nextVariant);
-      setRoute('home');
-      window.scrollTo(0, 0);
-    }
-  };
-
-  if (route === 'login') {
+  if (path === '/admin' || path.startsWith('/admin/')) {
+    return <AdminApp path={path} onLogout={logout} />;
+  }
+  if (path === '/dashboard' || path.startsWith('/dashboard/')) {
+    return <MemberApp path={path} search={search} onLogout={logout} />;
+  }
+  if (path === '/login') {
     return (
       <LoginPage
-        onBackHome={() => navigateTo('home', variant)}
-        onLoginSuccess={() => navigateTo('dashboard')}
+        onBackHome={() => navigate('/')}
+        onSeeProducts={() => navigate('/#produk')}
+        onLoginSuccess={() => navigate('/dashboard')}
       />
     );
   }
 
-  if (route === 'dashboard') {
-    return (
-      <MemberDashboard
-        onLogout={() => navigateTo('login')}
-        onBackHome={() => navigateTo('home', variant)}
-      />
-    );
-  }
-
-  return variant === 'v2' ? (
-    <V2Page onOpenLogin={() => navigateTo('login')} />
-  ) : (
-    <V1Page
-      showIntro={!hasSeenIntro}
-      onOpenLogin={() => navigateTo('login')}
-    />
-  );
+  const variant = getVariant(search);
+  if (variant === 'v2') return <V2Page onOpenLogin={openLogin} />;
+  if (variant === 'v3') return <V3Page showIntro={showIntro} onOpenLogin={openLogin} />;
+  return <V1Page onOpenLogin={openLogin} />;
 }

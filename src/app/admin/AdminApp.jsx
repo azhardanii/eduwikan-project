@@ -1,0 +1,114 @@
+import { useState } from 'react';
+import {
+  Activity,
+  ArrowLeft,
+  FolderOpen,
+  LayoutGrid,
+  LogOut,
+  Menu,
+  Package,
+  Receipt,
+  Users,
+  X,
+} from 'lucide-react';
+import { linkProps, navigate } from '../../router';
+import { ADMIN_USERS, APP_PRODUCTS } from '../../data/appData';
+import { BrandLogo, Toast, usePersistentState, useToast } from '../shared';
+import { AdminContext } from './adminStore';
+import {
+  ActivityPage,
+  MaterialsPage,
+  OverviewPage,
+  PaymentsPage,
+  ProductsPage,
+  UsersPage,
+  buildMaterialRows,
+} from './AdminPages';
+
+const NAV = [
+  { to: '/admin', label: 'Overview', icon: LayoutGrid, page: OverviewPage },
+  { to: '/admin/users', label: 'Pengguna', icon: Users, page: UsersPage },
+  { to: '/admin/products', label: 'Produk & Harga', icon: Package, page: ProductsPage },
+  { to: '/admin/orders', label: 'Pembayaran', icon: Receipt, page: PaymentsPage },
+  { to: '/admin/materials', label: 'Materi & File', icon: FolderOpen, page: MaterialsPage },
+  { to: '/admin/activity', label: 'Aktivitas', icon: Activity, page: ActivityPage },
+];
+
+export function AdminApp({ path, onLogout }) {
+  const [users, setUsers] = usePersistentState('admin-users', ADMIN_USERS);
+  const [products, setProducts] = usePersistentState('admin-products', APP_PRODUCTS);
+  const [materials, setMaterials] = usePersistentState('admin-materials', buildMaterialRows());
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [toast, showToast] = useToast();
+
+  const current = NAV.find((n) => n.to === path) || NAV[0];
+  const Page = current.page;
+
+  const sidebar = (
+    <div className="flex h-full flex-col bg-ew-navy-deep text-white">
+      <div className="flex items-start justify-between px-5 pb-2 pt-4">
+        <div>
+          <BrandLogo />
+          <p className="mt-3 text-xs font-bold tracking-[0.25em] text-ew-yellow">ADMIN PANEL</p>
+        </div>
+        <button type="button" onClick={() => setMobileOpen(false)} aria-label="Tutup menu" className="rounded-lg p-1.5 hover:bg-white/10 lg:hidden">
+          <X className="h-5 w-5" />
+        </button>
+      </div>
+      <nav className="flex-1 space-y-0.5 overflow-y-auto px-3 py-3" aria-label="Menu admin">
+        {NAV.map((n) => {
+          const active = n === current;
+          const props = linkProps(n.to);
+          return (
+            <a
+              key={n.to}
+              {...props}
+              onClick={(e) => { props.onClick(e); setMobileOpen(false); }}
+              aria-current={active ? 'page' : undefined}
+              className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-[15px] ${active ? 'bg-white/12 font-semibold' : 'text-white/80 hover:bg-white/[0.07] hover:text-white'}`}
+            >
+              <n.icon className={`h-[18px] w-[18px] ${active ? 'text-ew-yellow' : ''}`} /> {n.label}
+            </a>
+          );
+        })}
+      </nav>
+      <div className="space-y-0.5 border-t border-white/10 px-3 py-3">
+        <a {...linkProps('/dashboard')} className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-[15px] text-white/80 hover:bg-white/[0.07] hover:text-white">
+          <ArrowLeft className="h-[18px] w-[18px] shrink-0" /> <span className="whitespace-nowrap">Ke Dashboard Member</span>
+        </a>
+        <button type="button" onClick={onLogout} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-[15px] text-white/80 hover:bg-white/[0.07] hover:text-white">
+          <LogOut className="h-[18px] w-[18px]" /> Logout
+        </button>
+      </div>
+    </div>
+  );
+
+  return (
+    <AdminContext.Provider value={{ users, setUsers, products, setProducts, materials, setMaterials, showToast, navigate }}>
+      <div className="flex min-h-screen bg-ew-bg font-sans text-ew-ink">
+        <aside className="sticky top-0 hidden h-screen w-60 shrink-0 lg:block">{sidebar}</aside>
+        {mobileOpen && (
+          <div className="fixed inset-0 z-50 lg:hidden">
+            <div className="absolute inset-0 bg-ew-ink/50" onClick={() => setMobileOpen(false)} />
+            <aside className="animate-fade-slide absolute inset-y-0 left-0 w-72 max-w-[85vw] shadow-2xl">{sidebar}</aside>
+          </div>
+        )}
+        <div className="flex min-w-0 flex-1 flex-col">
+          <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-ew-line bg-white px-4 sm:px-6">
+            <div className="flex items-center gap-2">
+              <button type="button" onClick={() => setMobileOpen(true)} aria-label="Buka menu" className="rounded-lg p-2 lg:hidden">
+                <Menu className="h-6 w-6" />
+              </button>
+              <p className="font-semibold text-ew-ink">Eduwikan · Admin</p>
+            </div>
+            <p className="text-[15px] text-ew-muted">Admin Eduwikan</p>
+          </header>
+          <main className="mx-auto w-full max-w-[1240px] flex-1 px-4 py-7 sm:px-6 sm:py-8">
+            <Page key={current.to} />
+          </main>
+        </div>
+      </div>
+      <Toast message={toast} />
+    </AdminContext.Provider>
+  );
+}

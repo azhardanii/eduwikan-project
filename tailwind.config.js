@@ -7,6 +7,18 @@ export default {
         sans: ['"Plus Jakarta Sans"', 'system-ui', '-apple-system', 'sans-serif'],
       },
       colors: {
+        // Eduwikan app palette (landing v1, login, member & admin dashboard)
+        ew: {
+          navy: '#0D2D5C',
+          'navy-deep': '#0A2148',
+          'navy-soft': '#E6EDF8',
+          yellow: '#FFD32A',
+          'yellow-hover': '#F5C800',
+          bg: '#F3F6FC',
+          line: '#DFE6F1',
+          ink: '#091F42',
+          muted: '#5B6B84',
+        },
         edu: {
           ocean: '#163774',
           'ocean-deep': '#0B1F47',
