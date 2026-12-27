@@ -21,19 +21,16 @@ import {
 import { linkProps } from '../../router';
 import {
   APPLICATION_STATUSES,
-  CAREER_GUIDE_IDS,
   CHECKLIST_GROUPS,
-  DOC_CATEGORIES,
   INTERVIEW_QUESTIONS,
   INTERVIEW_TIPS,
   MEMBER_ACTIVITY,
-  MODULES,
   QUESTION_CATEGORIES,
   STAR_STEPS,
 } from '../../data/appData';
 import { ProgressBar, Tag } from '../shared';
 import { toggleIn, useMember } from './memberStore';
-import { Card, PageTitle, ResourceCard, YellowButton } from './ui';
+import { Card, PageTitle, YellowButton } from './ui';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 
@@ -67,32 +64,25 @@ function checklistItems() {
 /* ------------------------------------------------------------------ */
 
 export function CareerSummaryPage() {
-  const { member, progress, applications, content } = useMember();
-  const careerDocs = content.filter((r) => r.product === 'career');
-  const guidesDone = CAREER_GUIDE_IDS.filter((id) => progress.completedModules.includes(id)).length;
-  const totalMateri = CAREER_GUIDE_IDS.length + careerDocs.length + INTERVIEW_QUESTIONS.length;
-  const doneMateri = guidesDone + progress.usedDocs.length + progress.learnedQuestions.length;
+  const { member, progress, applications } = useMember();
+  const learned = progress.learnedQuestions.length;
   const allChecklist = checklistItems();
   const checkedCount = allChecklist.filter((i) => progress.checked.includes(i.id)).length;
-  const pct = Math.round(
-    ((guidesDone + progress.learnedQuestions.length + checkedCount) /
-      (CAREER_GUIDE_IDS.length + INTERVIEW_QUESTIONS.length + allChecklist.length)) *
-      100,
-  );
+  const pct = Math.round(((learned + checkedCount) / (INTERVIEW_QUESTIONS.length + allChecklist.length)) * 100);
   const interviews = applications
     .filter((a) => a.status === 'Interview' && a.interviewAt)
     .sort((a, b) => a.interviewAt.localeCompare(b.interviewAt));
 
   const stats = [
-    [Layers, totalMateri, 'Total Materi'],
-    [CircleCheck, doneMateri, 'Materi Selesai'],
+    [Layers, INTERVIEW_QUESTIONS.length, 'Pertanyaan Interview'],
+    [CircleCheck, learned, 'Sudah Dipelajari'],
     [CalendarClock, interviews.length, 'Jadwal Interview'],
     [Briefcase, applications.length, 'Total Lamaran'],
   ];
   const continueItems = [
-    { to: '/dashboard/materials/cv-profesional', title: MODULES['cv-profesional'].title, meta: 'Panduan · 5 menit' },
+    { to: '/dashboard/interview', title: 'Interview Preparation', meta: 'Metode STAR & tips interview' },
     { to: '/dashboard/interview/questions', title: INTERVIEW_QUESTIONS[0].question, meta: `${categoryLabel(INTERVIEW_QUESTIONS[0].category)} · contoh jawaban` },
-    { to: '/dashboard/materials/star-method', title: MODULES['star-method'].title, meta: 'Panduan · 4 menit' },
+    { to: '/dashboard/checklist', title: 'Career Checklist', meta: `${checkedCount} dari ${allChecklist.length} selesai` },
   ];
 
   return (
@@ -106,7 +96,7 @@ export function CareerSummaryPage() {
           <p className="mt-1 text-4xl font-extrabold text-ew-yellow">{pct}%</p>
         </div>
         <p className="text-[15px] leading-relaxed text-white/70">
-          Dihitung dari materi yang udah selesai, pertanyaan interview yang udah dipelajari, dan career checklist.
+          Dihitung dari pertanyaan interview yang udah dipelajari dan career checklist yang udah dicentang.
         </p>
         <ProgressBar value={pct} dark className="md:col-span-2" />
       </section>
@@ -125,7 +115,7 @@ export function CareerSummaryPage() {
         <Card className="p-6">
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-bold text-ew-ink">Continue Your Preparation</h2>
-            <a {...linkProps('/dashboard/materials')} className="text-[15px] font-semibold text-ew-ink hover:underline">Semua materi</a>
+            <a {...linkProps('/dashboard/interview/questions')} className="text-[15px] font-semibold text-ew-ink hover:underline">Semua pertanyaan</a>
           </div>
           <ul className="mt-3 divide-y divide-ew-line">
             {continueItems.map((c) => (
@@ -222,37 +212,6 @@ function FilterPills({ options, value, onChange }) {
         </button>
       ))}
     </div>
-  );
-}
-
-export function DocumentsPage({ category }) {
-  const { progress, setProgress, navigate, content } = useMember();
-  const active = DOC_CATEGORIES.find((c) => c.id === category);
-  const all = content.filter((r) => r.product === 'career');
-  const docs = active ? all.filter((d) => d.section === active.id) : all;
-  return (
-    <>
-      <PageTitle
-        title={active ? active.label : 'My Career Documents'}
-        subtitle={active ? active.description : 'Semua template lamaran kerja. Buat salinan ke Google Drive kamu, lalu edit sesuai datamu.'}
-      />
-      <FilterPills
-        options={[{ id: 'all', label: 'Semua' }, ...DOC_CATEGORIES]}
-        value={active ? active.id : 'all'}
-        onChange={(id) => navigate(id === 'all' ? '/dashboard/documents' : `/dashboard/documents/${id}`)}
-      />
-      <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-        {docs.map((d) => (
-          <ResourceCard
-            key={d.id}
-            item={d}
-            showUsedBadge
-            used={progress.usedDocs.includes(d.id)}
-            onToggleUsed={() => setProgress((p) => ({ ...p, usedDocs: toggleIn(p.usedDocs, d.id) }))}
-          />
-        ))}
-      </div>
-    </>
   );
 }
 

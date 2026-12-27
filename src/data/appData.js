@@ -1,4 +1,5 @@
-// Dummy data for the Eduwikan app (landing v1, member dashboard, admin panel).
+// Dummy data for the Eduwikan app (member dashboard, admin panel).
+// Products and access files live in src/data/catalog.js.
 // Shapes mirror what the real backend should return, so swapping to live data
 // only means replacing these constants with API calls.
 
@@ -13,80 +14,6 @@ export function formatRupiah(n) {
 }
 
 /* ------------------------------------------------------------------ */
-/* Products                                                            */
-/* ------------------------------------------------------------------ */
-
-export const APP_PRODUCTS = [
-  {
-    id: 'excel',
-    short: 'Excel',
-    emoji: '📊',
-    brand: 'Eduwikan Excel',
-    title: 'Excel & Template Admin',
-    tagline: 'Dari nol sampai pede ngolah data.',
-    description:
-      'Modul step-by-step, studi kasus kerjaan admin beneran, plus tips shortcut biar kerja makin cepet.',
-    price: 59000,
-    validDays: null,
-    sellOnline: true,
-    accent: 'bg-emerald-500',
-    // Checkout tetap lewat Mayar seperti workflow saat ini.
-    href: 'https://dewimalini.myr.id/pl/FileExceldari0',
-    features: [
-      'Modul Excel & Modul Admin',
-      'Video Excel rumus dari 0',
-      'Video pembahasan tes Excel admin',
-      'Template Admin siap pakai',
-      'Ikut sertifikat tes Excel',
-    ],
-  },
-  {
-    id: 'accounting',
-    short: 'Accounting',
-    emoji: '🧾',
-    brand: 'Eduwikan Accounting',
-    title: 'Accounting & Template Laporan Keuangan',
-    tagline: 'Laporan keuangan rapi tanpa ribet.',
-    description:
-      'Template jurnal sampai laporan keuangan yang udah otomatis. Cocok buat UMKM, freelancer, dan bisnis kecil.',
-    price: 49000,
-    validDays: null,
-    sellOnline: true,
-    accent: 'bg-sky-500',
-    href: 'https://dewimalini.myr.id/pl/all-in-template-laporan-keuangan-dan-bisnis-siap-pakai',
-    features: [
-      'Modul akuntansi jasa, dagang & manufaktur',
-      'Analisis latihan jurnal + pembahasan',
-      'Template laporan keuangan & UMKM',
-      'Rumus udah jadi, tinggal isi',
-    ],
-  },
-  {
-    id: 'career',
-    short: 'Career',
-    emoji: '🚀',
-    brand: 'Eduwikan Career',
-    title: 'Berkas Lengkap Career',
-    tagline: 'Siap lamar kerja, siap interview.',
-    description:
-      'Template CV ATS, cover letter, email lamaran, contekan jawaban interview, dan Job Tracker.',
-    price: 39000,
-    validDays: null,
-    sellOnline: true,
-    accent: 'bg-ew-yellow',
-    href: 'https://dewimalini.myr.id/pl/berkas-lengkap-template-portofolio-cv-surat-lamaran-kerja-body-email-contekan-wawancara-kerja',
-    features: [
-      'Template CV ATS & portfolio',
-      'Cover letter + body email lamaran',
-      'Contekan jawaban interview',
-      'Job Tracker & Career Checklist',
-    ],
-  },
-];
-
-export const productById = (id) => APP_PRODUCTS.find((p) => p.id === id);
-
-/* ------------------------------------------------------------------ */
 /* Member (logged-in user)                                             */
 /* ------------------------------------------------------------------ */
 
@@ -97,196 +24,7 @@ export const DEMO_MEMBER = {
   email: 'nadia@contoh.com',
   role: 'member',
   joinedAt: '14 Nov 2026',
-  ownedProductIds: ['excel', 'career'],
 };
-
-/* ------------------------------------------------------------------ */
-/* Product sections (Excel & Accounting)                               */
-/* ------------------------------------------------------------------ */
-// type: modules (bacaan) | videos | files | links
-// Isi video/file/link tiap bagian ada di src/data/productContent.js.
-
-export const PRODUCT_SECTIONS = {
-  excel: [
-    { id: 'excel-modul', type: 'modules', icon: 'book', title: 'Modul Excel', description: 'Belajar Excel pelan-pelan, dari kenalan sama sel sampai Pivot Table.', items: ['excel-1', 'excel-2', 'excel-3', 'excel-4', 'excel-5'] },
-    { id: 'excel-admin', type: 'modules', icon: 'briefcase', title: 'Modul Admin', description: 'Praktik kerjaan admin kantor pakai Excel: absensi, stok, laporan.', items: ['admin-1'] },
-    { id: 'excel-video-rumus', type: 'videos', icon: 'play', title: 'Video Excel Rumus dari 0', description: 'Nonton dan praktik rumus Excel dari yang paling dasar.' },
-    { id: 'excel-video-tes', type: 'videos', icon: 'play', title: 'Video Excel Tes Admin', description: 'Pembahasan soal tes Excel yang sering keluar pas rekrutmen admin.' },
-    { id: 'excel-file', type: 'files', icon: 'file', title: 'Template Admin', description: 'Template kerja admin yang tinggal dipakai.' },
-    { id: 'excel-sertifikat', type: 'links', icon: 'award', title: 'Ikuti Sertifikat Tes Excel', description: 'Uji kemampuan Excel kamu dan dapetin sertifikatnya.' },
-  ],
-  accounting: [
-    { id: 'akuntansi-jasa', type: 'modules', icon: 'book', title: 'Modul Akuntansi Jasa', description: 'Siklus akuntansi perusahaan jasa dari jurnal sampai laporan.', items: ['akt-jasa-1'] },
-    { id: 'akuntansi-dagang', type: 'modules', icon: 'book', title: 'Modul Akuntansi Dagang', description: 'Pembelian, penjualan, persediaan, dan HPP perusahaan dagang.', items: ['akt-dagang-1'] },
-    { id: 'akuntansi-manufaktur', type: 'modules', icon: 'book', title: 'Modul Akuntansi Manufaktur', description: 'Biaya bahan baku, tenaga kerja, overhead, dan harga pokok produksi.', items: ['akt-manufaktur-1'] },
-    { id: 'latihan-jasa', type: 'files', icon: 'clipboard', title: 'Analisis Latihan Jurnal Akuntansi Jasa', description: 'Soal latihan jurnal perusahaan jasa lengkap dengan pembahasannya.' },
-    { id: 'latihan-dagang', type: 'files', icon: 'clipboard', title: 'Analisis Latihan Akuntansi Dagang', description: 'Soal latihan akuntansi dagang lengkap dengan pembahasannya.' },
-    { id: 'latihan-manufaktur', type: 'files', icon: 'clipboard', title: 'Analisis Latihan Akuntansi Manufaktur', description: 'Soal latihan akuntansi manufaktur lengkap dengan pembahasannya.' },
-    { id: 'template-laporan', type: 'files', icon: 'file', title: 'Template Laporan Keuangan & UMKM', description: 'Template jurnal sampai laporan keuangan yang udah otomatis.' },
-  ],
-};
-
-export function findSection(productId, sectionId) {
-  return (PRODUCT_SECTIONS[productId] || []).find((s) => s.id === sectionId);
-}
-
-/* ------------------------------------------------------------------ */
-/* Modules & reading materials                                         */
-/* ------------------------------------------------------------------ */
-// Content blocks: { h } heading, { p } paragraph, { code } formula, { list: [] }
-
-export const MODULES = {
-  'excel-1': {
-    productId: 'excel', sectionId: 'excel-modul', number: 1, minutes: 5,
-    title: 'Modul 1: Kenalan Sama Excel',
-    summary: 'Sel, baris, kolom, sheet, dan cara gerak cepat di Excel.',
-    content: [
-      { h: 'Isi layar Excel' },
-      { p: 'Excel itu kumpulan kotak bernama sel. Tiap sel punya alamat: huruf kolom + nomor baris, misalnya B3.' },
-      { h: 'Gerak cepat' },
-      { list: ['Ctrl + panah: lompat ke ujung data.', 'Ctrl + Shift + panah: blok data sampai ujung.', 'Ctrl + Home: balik ke sel A1.'] },
-      { h: 'Latihan' },
-      { p: 'Di sheet Modul 1, isi tabel nama barang dan harganya, lalu rapikan lebar kolomnya.' },
-    ],
-  },
-  'excel-2': {
-    productId: 'excel', sectionId: 'excel-modul', number: 2, minutes: 6,
-    title: 'Modul 2: Rumus Dasar yang Paling Kepake',
-    summary: 'SUM, AVERAGE, MIN, MAX, COUNT, dan cara nulis rumus.',
-    content: [
-      { h: 'Semua rumus diawali =' },
-      { code: '=SUM(B2:B10)' },
-      { p: 'Ganti SUM dengan AVERAGE, MIN, MAX, atau COUNT sesuai kebutuhan.' },
-      { h: 'Latihan' },
-      { p: 'Di sheet Modul 2, hitung total, rata-rata, dan penjualan tertinggi per bulan.' },
-    ],
-  },
-  'excel-3': {
-    productId: 'excel', sectionId: 'excel-modul', number: 3, minutes: 7,
-    title: 'Modul 3: IF, Biar Excel Bisa Mikir',
-    summary: 'Bikin keputusan otomatis pakai IF, AND, OR.',
-    content: [
-      { h: 'Pola IF' },
-      { code: '=IF(kondisi; "jika benar"; "jika salah")' },
-      { p: 'Contoh: =IF(C2>=75; "Lulus"; "Remedial")' },
-      { h: 'Gabung AND / OR' },
-      { code: '=IF(AND(C2>=75; D2="Hadir"); "Lulus"; "Cek lagi")' },
-    ],
-  },
-  'excel-4': {
-    productId: 'excel', sectionId: 'excel-modul', number: 4, minutes: 8,
-    title: 'Modul 4: VLOOKUP & XLOOKUP',
-    summary: 'Ambil data dari tabel lain tanpa nyari manual.',
-    content: [
-      { h: 'Kapan dipakai?' },
-      { p: 'Pas kamu punya kode barang dan butuh nama atau harganya dari tabel lain.' },
-      { h: 'VLOOKUP' },
-      { code: '=VLOOKUP(nilai_dicari; tabel; nomor_kolom; FALSE)' },
-      { p: 'Contoh: =VLOOKUP(A2; Produk!A:C; 3; FALSE)' },
-      { h: 'XLOOKUP (lebih gampang)' },
-      { code: '=XLOOKUP(A2; Produk!A:A; Produk!C:C; "Tidak ada")' },
-      { h: 'Kesalahan umum' },
-      { list: ['Lupa FALSE di VLOOKUP, jadinya hasil ngaco.', 'Ada spasi nyelip di data. Bersihin pakai =TRIM().'] },
-      { h: 'Latihan' },
-      { p: 'Di sheet Modul 4, isi harga barang otomatis dari tabel master.' },
-    ],
-  },
-  'excel-5': {
-    productId: 'excel', sectionId: 'excel-modul', number: 5, minutes: 7,
-    title: 'Modul 5: Pivot Table Anti Pusing',
-    summary: 'Ringkas ribuan baris data cuma dengan drag & drop.',
-    content: [
-      { h: 'Bikin Pivot' },
-      { list: ['Klik salah satu sel di data.', 'Insert > PivotTable > OK.', 'Seret kolom ke Rows, Values, dan Filters.'] },
-      { h: 'Latihan' },
-      { p: 'Di sheet Modul 5, bikin ringkasan penjualan per kota dan per bulan.' },
-    ],
-  },
-  'admin-1': {
-    productId: 'excel', sectionId: 'excel-admin', number: 1, minutes: 9,
-    title: 'Modul Admin: Rekap Absensi & Stok',
-    summary: 'Studi kasus kerjaan admin kantor dari data mentah sampai laporan.',
-    content: [
-      { h: 'Rekap absensi' },
-      { p: 'Pakai COUNTIF buat ngitung hadir, izin, dan sakit per karyawan.' },
-      { code: '=COUNTIF(C2:AG2; "H")' },
-      { h: 'Stok barang' },
-      { p: 'Sisa stok = stok awal + barang masuk - barang keluar. Pakai SUMIF per kode barang.' },
-    ],
-  },
-  'akt-jasa-1': {
-    productId: 'accounting', sectionId: 'akuntansi-jasa', number: 1, minutes: 10,
-    title: 'Siklus Akuntansi Perusahaan Jasa',
-    summary: 'Dari bukti transaksi, jurnal umum, buku besar, sampai laporan keuangan.',
-    content: [{ h: 'Alur' }, { list: ['Bukti transaksi', 'Jurnal umum', 'Buku besar', 'Neraca saldo', 'Laporan keuangan'] }],
-  },
-  'akt-dagang-1': {
-    productId: 'accounting', sectionId: 'akuntansi-dagang', number: 1, minutes: 10,
-    title: 'Akuntansi Perusahaan Dagang',
-    summary: 'Pembelian, penjualan, persediaan, dan HPP.',
-    content: [{ h: 'HPP' }, { code: 'HPP = Persediaan awal + Pembelian bersih - Persediaan akhir' }],
-  },
-  'akt-manufaktur-1': {
-    productId: 'accounting', sectionId: 'akuntansi-manufaktur', number: 1, minutes: 12,
-    title: 'Akuntansi Perusahaan Manufaktur',
-    summary: 'Biaya bahan baku, tenaga kerja langsung, dan overhead pabrik.',
-    content: [{ h: 'Harga pokok produksi' }, { code: 'HPP = BBB + BTKL + BOP + PDP awal - PDP akhir' }],
-  },
-  // Career guides
-  'star-method': {
-    productId: 'career', number: 1, minutes: 4,
-    title: 'STAR Method Guide',
-    summary: 'Kerangka menjawab pertanyaan behavioral dengan terstruktur.',
-    content: [
-      { h: 'Apa itu STAR?' },
-      { p: 'STAR adalah kerangka untuk menjawab pertanyaan berbasis pengalaman seperti "Ceritakan saat kamu menghadapi konflik".' },
-      { list: ['Situation: gambarkan konteksnya secara singkat.', 'Task: apa tanggung jawab atau target kamu?', 'Action: langkah konkret yang kamu ambil (bagian terpanjang).', 'Result: hasilnya, sebaiknya terukur, dan apa yang kamu pelajari.'] },
-      { h: 'Contoh singkat' },
-      { p: 'Situation: Saat menjadi ketua panitia seminar, dua minggu sebelum acara pembicara utama membatalkan.' },
-      { p: 'Task: Saya harus mencari pengganti tanpa mengubah jadwal.' },
-      { p: 'Action: Saya menghubungi 5 alumni dan dosen, menyiapkan brief singkat, dan mengatur ulang promosi.' },
-      { p: 'Result: Pembicara pengganti didapat dalam 4 hari dan peserta naik 20% dari target.' },
-    ],
-  },
-  'cv-profesional': {
-    productId: 'career', number: 2, minutes: 5,
-    title: 'Panduan Membuat CV Profesional',
-    summary: 'Struktur CV ATS-friendly yang gampang dibaca rekruter.',
-    content: [
-      { h: 'Urutan bagian' },
-      { list: ['Nama & kontak', 'Ringkasan 2-3 kalimat', 'Pengalaman (terbaru dulu)', 'Pendidikan', 'Skill & sertifikat'] },
-      { h: 'Tips ATS' },
-      { list: ['Pakai font standar, tanpa tabel dan kolom ganda.', 'Masukkan kata kunci dari lowongan.', 'Simpan sebagai PDF dengan nama file rapi.'] },
-    ],
-  },
-  'interview-online': {
-    productId: 'career', number: 3, minutes: 3,
-    title: 'Tips Interview Online',
-    summary: 'Persiapan teknis dan sikap biar interview online lancar.',
-    content: [
-      { h: 'Sebelum mulai' },
-      { list: ['Cek koneksi, kamera, dan mic 30 menit sebelumnya.', 'Latar belakang rapi dan cahaya dari depan.', 'Siapkan CV dan catatan di samping layar.'] },
-    ],
-  },
-};
-
-export const CAREER_GUIDE_IDS = ['cv-profesional', 'star-method', 'interview-online'];
-
-/* ------------------------------------------------------------------ */
-/* Career documents                                                    */
-/* ------------------------------------------------------------------ */
-
-export const DOC_CATEGORIES = [
-  { id: 'cv-ats', label: 'CV ATS', description: 'Template CV ramah ATS dalam Bahasa Indonesia, Inggris, dan versi magang.' },
-  { id: 'cover-letter', label: 'Cover Letter', description: 'Cover letter dan surat lamaran yang sopan dan meyakinkan.' },
-  { id: 'email', label: 'Email Templates', description: 'Contoh body email lamaran kerja yang profesional.' },
-  { id: 'portfolio', label: 'Portfolio', description: 'Template portfolio yang bisa langsung kamu edit.' },
-  { id: 'tools', label: 'Career Tools', description: 'Tracker, checklist, dan to-do list persiapan kerja.' },
-];
-
-// Dokumen karier ada di src/data/productContent.js (product: 'career').
-
-export const INITIAL_USED_DOCS = ['tracker-sheet', 'cl-id', 'portfolio-pptx', 'email-body', 'cv-en', 'todo', 'cv-magang', 'company-research'];
 
 /* ------------------------------------------------------------------ */
 /* Interview                                                           */
@@ -432,12 +170,6 @@ export const MEMBER_ACTIVITY = [
   { text: 'Membuka template: Template Portfolio PPTX', time: '3 hari lalu' },
 ];
 
-export const MEMBER_PAYMENTS = [
-  { id: 'ord-1', productId: 'excel', amount: 59000, date: '30 Nov 2026, 10.06', method: 'QRIS', status: 'paid' },
-  { id: 'ord-2', productId: 'career', amount: 39000, date: '15 Nov 2026, 10.06', method: 'BCA', status: 'paid' },
-  { id: 'ord-3', productId: 'accounting', amount: 49000, date: '4 Des 2026, 07.42', method: '', status: 'pending' },
-];
-
 export const PAYMENT_STATUS = {
   paid: { label: 'Lunas', className: 'bg-emerald-50 text-emerald-700' },
   pending: { label: 'Menunggu bayar', className: 'bg-amber-50 text-amber-700' },
@@ -459,12 +191,12 @@ export const ADMIN_USERS = [
 ];
 
 export const ADMIN_ORDERS = [
-  { id: 'ord-1', date: '30 Nov 2026, 10.06', buyer: 'Nadia Putri', ref: 'a1b2c3d4', productId: 'excel', amount: 59000, method: 'QRIS', status: 'paid' },
-  { id: 'ord-2', date: '15 Nov 2026, 10.06', buyer: 'Nadia Putri', ref: 'e5f6a7b8', productId: 'career', amount: 39000, method: 'BCA', status: 'paid' },
-  { id: 'ord-3', date: '4 Des 2026, 07.42', buyer: 'Nadia Putri', ref: 'c9d0e1f2', productId: 'accounting', amount: 49000, method: '-', status: 'pending' },
-  { id: 'ord-4', date: '3 Des 2026, 10.06', buyer: 'Rizky Pratama', ref: 'a3b4c5d6', productId: 'excel', amount: 59000, method: 'DANA', status: 'paid' },
-  { id: 'ord-5', date: '3 Des 2026, 10.06', buyer: 'Rizky Pratama', ref: 'e7f8a9b0', productId: 'accounting', amount: 49000, method: 'MANDIRI', status: 'paid' },
-  { id: 'ord-6', date: '2 Des 2026, 10.06', buyer: 'Salsabila Aulia', ref: 'c1d2e3f4', productId: 'career', amount: 39000, method: '-', status: 'expired' },
+  { id: 'ord-1', date: '30 Nov 2026, 10.06', buyer: 'Nadia Putri', buyerEmail: 'nadia@contoh.com', ref: 'a1b2c3d4', productId: 'excel', amount: 59000, method: 'QRIS', status: 'paid' },
+  { id: 'ord-2', date: '15 Nov 2026, 10.06', buyer: 'Nadia Putri', buyerEmail: 'nadia@contoh.com', ref: 'e5f6a7b8', productId: 'career', amount: 39000, method: 'BCA', status: 'paid' },
+  { id: 'ord-3', date: '4 Des 2026, 07.42', buyer: 'Nadia Putri', buyerEmail: 'nadia@contoh.com', ref: 'c9d0e1f2', productId: 'accounting', amount: 49000, method: '-', status: 'pending' },
+  { id: 'ord-4', date: '3 Des 2026, 10.06', buyer: 'Rizky Pratama', buyerEmail: 'rizky@contoh.com', ref: 'a3b4c5d6', productId: 'excel', amount: 59000, method: 'DANA', status: 'paid' },
+  { id: 'ord-5', date: '3 Des 2026, 10.06', buyer: 'Rizky Pratama', buyerEmail: 'rizky@contoh.com', ref: 'e7f8a9b0', productId: 'accounting', amount: 49000, method: 'MANDIRI', status: 'paid' },
+  { id: 'ord-6', date: '2 Des 2026, 10.06', buyer: 'Salsabila Aulia', buyerEmail: 'salsa@contoh.com', ref: 'c1d2e3f4', productId: 'career', amount: 39000, method: '-', status: 'expired' },
 ];
 
 export const ADMIN_ACTIVITY = [

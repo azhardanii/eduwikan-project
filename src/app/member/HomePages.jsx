@@ -3,7 +3,6 @@ import {
   BookOpen,
   CalendarClock,
   CheckCircle2,
-  ExternalLink,
   Lock,
   MessagesSquare,
   ReceiptText,
@@ -13,28 +12,25 @@ import {
 } from 'lucide-react';
 import { linkProps } from '../../router';
 import {
-  APP_PRODUCTS,
   INSTAGRAM_URL,
   MEMBER_ACTIVITY,
-  MEMBER_PAYMENTS,
   PAYMENT_STATUS,
   formatRupiah,
-  productById,
 } from '../../data/appData';
 import { useMember } from './memberStore';
 import { Card, PageTitle } from './ui';
 
-const TOP_ACCENT = { excel: 'bg-emerald-500', accounting: 'bg-sky-500', career: 'bg-ew-yellow' };
+const TOP_ACCENT = ['bg-emerald-500', 'bg-sky-500', 'bg-ew-yellow', 'bg-violet-500'];
 
-function ProductCard({ product, owned }) {
-  const { openCheckout } = useMember();
+function ProductCard({ product, owned, index }) {
+  const { openBilling } = useMember();
   return (
     <article
       className={`relative flex flex-col overflow-hidden rounded-3xl bg-white p-6 pt-7 ${
         owned ? 'border-[1.5px] border-ew-navy' : 'border border-ew-line shadow-sm'
       }`}
     >
-      <span className={`absolute inset-x-0 top-0 h-1.5 ${TOP_ACCENT[product.id]}`} />
+      <span className={`absolute inset-x-0 top-0 h-1.5 ${TOP_ACCENT[index % TOP_ACCENT.length]}`} />
       <div className="flex items-start justify-between">
         <span className="text-4xl" aria-hidden="true">{product.emoji}</span>
         {owned ? (
@@ -60,7 +56,7 @@ function ProductCard({ product, owned }) {
       <div className="mt-auto pt-6">
         {owned ? (
           <a
-            {...linkProps(`/dashboard/${product.id}`)}
+            {...linkProps(`/dashboard/p/${product.id}`)}
             className="flex items-center justify-center gap-2 rounded-xl bg-ew-navy py-3 font-semibold text-white hover:bg-ew-navy-deep"
           >
             Buka {product.short} <ArrowRight className="h-4 w-4" />
@@ -72,7 +68,7 @@ function ProductCard({ product, owned }) {
             </p>
             <button
               type="button"
-              onClick={() => openCheckout(product)}
+              onClick={() => openBilling(product)}
               className="flex w-full items-center justify-center gap-2 rounded-xl bg-ew-yellow py-3 font-bold text-ew-ink hover:bg-ew-yellow-hover"
             >
               <ShoppingBag className="h-4 w-4" /> Beli Sekarang
@@ -85,23 +81,24 @@ function ProductCard({ product, owned }) {
 }
 
 function ProductGrid() {
-  const { owned } = useMember();
+  const { owned, products } = useMember();
+  const visible = products.filter((p) => p.sellOnline || owned.includes(p.id));
   return (
     <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-      {APP_PRODUCTS.map((p) => (
-        <ProductCard key={p.id} product={p} owned={owned.includes(p.id)} />
+      {visible.map((p, i) => (
+        <ProductCard key={p.id} product={p} owned={owned.includes(p.id)} index={i} />
       ))}
     </div>
   );
 }
 
 export function BerandaPage() {
-  const { member, owned } = useMember();
+  const { member, owned, products } = useMember();
   return (
     <>
       <PageTitle
         title={`Halo, ${member.firstName} 👋`}
-        subtitle={`Kamu punya ${owned.length} dari ${APP_PRODUCTS.length} produk Eduwikan. Yuk lanjut belajar!`}
+        subtitle={`Kamu punya ${owned.length} dari ${products.length} produk Eduwikan. Yuk lanjut belajar!`}
       />
       <ProductGrid />
       <Card className="mt-6 p-6">
@@ -123,7 +120,8 @@ export function BerandaPage() {
 }
 
 export function ProdukPage() {
-  const { openCheckout } = useMember();
+  const { openBilling, orders, products, member } = useMember();
+  const payments = orders.filter((o) => o.buyerEmail === member.email);
   return (
     <>
       <PageTitle
@@ -136,8 +134,9 @@ export function ProdukPage() {
           <ReceiptText className="h-5 w-5" /> Riwayat Pembayaran
         </h2>
         <ul className="divide-y divide-ew-line">
-          {MEMBER_PAYMENTS.map((pay) => {
-            const product = productById(pay.productId);
+          {payments.length === 0 && <li className="px-6 py-8 text-center text-ew-muted">Belum ada pembayaran.</li>}
+          {payments.map((pay) => {
+            const product = products.find((p) => p.id === pay.productId) || { emoji: '📦', short: 'Produk dihapus', title: 'Produk dihapus' };
             const status = PAYMENT_STATUS[pay.status];
             return (
               <li key={pay.id} className="flex flex-wrap items-center justify-between gap-3 px-6 py-4">
@@ -152,13 +151,13 @@ export function ProdukPage() {
                 </div>
                 <div className="flex items-center gap-4">
                   <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${status.className}`}>{status.label}</span>
-                  {pay.status === 'pending' && (
+                  {pay.status === 'pending' && product.id && (
                     <button
                       type="button"
-                      onClick={() => openCheckout(product)}
+                      onClick={() => openBilling(product)}
                       className="inline-flex items-center gap-1.5 font-semibold text-ew-ink hover:underline"
                     >
-                      Bayar <ExternalLink className="h-4 w-4" />
+                      Bayar <ArrowRight className="h-4 w-4" />
                     </button>
                   )}
                 </div>
@@ -168,7 +167,7 @@ export function ProdukPage() {
         </ul>
       </Card>
       <p className="mt-4 text-sm text-ew-muted">
-        Setelah pembayaran lunas, produknya otomatis kebuka di akun ini (pakai Gmail yang sama dengan saat checkout).
+        Setelah pembayaran lunas, produknya otomatis kebuka di akun ini.
       </p>
     </>
   );

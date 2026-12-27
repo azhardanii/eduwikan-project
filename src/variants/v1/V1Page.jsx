@@ -9,6 +9,7 @@ import {
   GraduationCap,
   HandCoins,
   Instagram,
+  CreditCard,
   KeyRound,
   Mail,
   Menu,
@@ -26,10 +27,11 @@ import {
   Video,
   X,
 } from 'lucide-react';
-import { CheckoutReminderModal } from '../../components/CheckoutReminderModal';
+import { navigate } from '../../router';
+import { useProducts } from '../../app/catalogStore';
+import { isLoggedIn } from '../../app/session';
 import { Reveal } from '../../components/Reveal';
 import {
-  APP_PRODUCTS,
   CONTACT_EMAIL,
   INSTAGRAM_URL,
   TIKTOK_URL,
@@ -248,6 +250,8 @@ function Marquee() {
 /* ------------------------------------------------------------------ */
 
 function ProductsSection({ onCheckout }) {
+  const [allProducts] = useProducts();
+  const products = allProducts.filter((p) => p.sellOnline);
   const styles = [
     { card: 'bg-ew-navy text-white', brand: 'text-ew-yellow', muted: 'text-white/70', icon: 'bg-ew-yellow text-ew-ink', check: 'text-ew-yellow', btn: 'bg-ew-yellow text-ew-ink hover:bg-ew-yellow-hover', sub: 'text-white/55' },
     { card: 'border border-ew-line bg-ew-bg text-ew-ink', brand: 'text-ew-muted', muted: 'text-ew-muted', icon: 'bg-ew-navy text-ew-yellow', check: 'text-ew-ink', btn: 'bg-ew-navy text-white hover:bg-ew-navy-deep', sub: 'text-ew-muted' },
@@ -271,9 +275,9 @@ function ProductsSection({ onCheckout }) {
         </div>
 
         <div className="mt-12 grid gap-5 md:grid-cols-3">
-          {APP_PRODUCTS.map((p, i) => {
-            const s = styles[i];
-            const Icon = PRODUCT_ICONS[p.id];
+          {products.map((p, i) => {
+            const s = styles[i % styles.length];
+            const Icon = PRODUCT_ICONS[p.id] || ShoppingBag;
             return (
               <Reveal key={p.id} delay={i * 90}>
                 <article className={`relative flex h-full flex-col rounded-[28px] p-8 sm:p-9 ${s.card}`}>
@@ -315,8 +319,8 @@ function ProductsSection({ onCheckout }) {
           })}
         </div>
         <p className="mt-6 text-center text-sm text-ew-muted">
-          Bayar pakai QRIS, transfer bank (Virtual Account), e-wallet, atau minimarket. Pakai Gmail
-          yang sama saat checkout, akunmu otomatis dibuat setelah pembayaran lunas.
+          Login pakai Google, lalu bayar pakai QRIS, transfer bank (Virtual Account), atau e-wallet
+          langsung di halaman yang sama. Produknya kebuka begitu pembayaran lunas.
         </p>
       </div>
     </section>
@@ -586,9 +590,9 @@ function PreviewSection() {
 function StepsSection() {
   const steps = [
     { icon: ShoppingBag, title: 'Pilih Produk', text: 'Pilih produk yang kamu butuhin, Excel, Accounting, atau Career.' },
-    { icon: Mail, title: 'Checkout pakai Gmail', text: 'Bayar pakai QRIS, transfer, atau e-wallet. Isi email dengan Gmail aktifmu.' },
-    { icon: KeyRound, title: 'Akun Otomatis Aktif', text: 'Begitu pembayaran masuk, akunmu dibuat dan produknya langsung kebuka.' },
-    { icon: Rocket, title: 'Login & Upgrade Skill', text: 'Masuk pakai Login with Google, belajar kapan aja dari HP atau laptop.', highlight: true },
+    { icon: KeyRound, title: 'Login pakai Google', text: 'Klik Mulai Sekarang, masuk pakai akun Google. Nggak perlu daftar atau isi data.' },
+    { icon: CreditCard, title: 'Bayar di Tempat', text: 'Halaman pembayaran langsung muncul. Bayar pakai QRIS, transfer, atau e-wallet.' },
+    { icon: Rocket, title: 'Langsung Belajar', text: 'Begitu lunas, produknya kebuka. Belajar kapan aja dari HP atau laptop.', highlight: true },
   ];
   return (
     <section className="bg-white py-20 sm:py-28">
@@ -665,14 +669,14 @@ const FAQS = [
   ['Ada kelas live-nya nggak?', 'Kelas Interaktif bareng mentor lagi kami siapin. Info jadwalnya bakal diumumin di Instagram @eduwikan.id.'],
   ['Kalau aku beli Excel, produk lain ikut kebuka?', 'Nggak. Tiap produk dibeli terpisah, jadi kamu cuma bayar yang kamu butuhin. Produk lain tetap kelihatan di akun dan bisa dibeli kapan aja.'],
   ['Bayarnya pakai apa?', 'Bisa QRIS, transfer bank (Virtual Account), e-wallet, atau minimarket.'],
-  ['Setelah bayar, berapa lama produknya kebuka?', 'Otomatis begitu pembayaran lunas. Akunmu dibuat dari Gmail yang kamu isi saat checkout, tinggal login pakai Google.'],
+  ['Setelah bayar, berapa lama produknya kebuka?', 'Otomatis begitu pembayaran lunas, langsung di akun yang kamu pakai buat beli. Nggak perlu nunggu admin.'],
   ['Apakah aksesnya selamanya?', 'Iya, sekali bayar dan aksesnya buat kamu selamanya, termasuk update materinya.'],
   ['Apakah template bisa diedit?', 'Bisa. Semua template bisa di-download atau dibuka di Google Sheets/Docs lalu disesuaikan dengan datamu.'],
   ['Aku pemula banget, bisa ikut kelas Excel?', 'Bisa banget. Modulnya mulai dari kenalan sama sel dan kolom, pelan-pelan sampai Pivot Table.'],
   ['Apakah bisa diakses melalui HP?', 'Bisa. Tampilan aplikasinya menyesuaikan layar HP, tablet, maupun laptop.'],
-  ['Gimana cara daftar akunnya?', 'Akun nggak perlu didaftarin manual. Beli minimal satu produk pakai Gmail, akunmu otomatis aktif, lalu login pakai tombol Login with Google.'],
+  ['Gimana cara daftar akunnya?', 'Nggak perlu daftar. Klik Mulai Sekarang di produk yang kamu mau, login pakai Google, dan akunmu langsung jadi.'],
   ['Bisa dapet uang dari Eduwikan?', 'Bisa lewat program Affiliate. Daftar dari menu Affiliate di dashboard member, bagiin link referralmu, dan dapetin komisi dari tiap pembelian lewat link itu.'],
-  ['Login pakai apa? Perlu password?', 'Nggak perlu password. Login cukup pakai akun Google dengan Gmail yang sama seperti saat checkout.'],
+  ['Login pakai apa? Perlu password?', 'Nggak perlu password. Login cukup pakai akun Google, dan semua produk yang kamu beli tersimpan di akun itu.'],
 ];
 
 function FaqSection() {
@@ -802,14 +806,19 @@ function Footer({ onOpenLogin }) {
 /* ------------------------------------------------------------------ */
 
 export function V1Page({ onOpenLogin }) {
-  const [checkoutProduct, setCheckoutProduct] = useState(null);
+  // Buying needs a Google account: logged-in members go straight to the billing
+  // popup on the dashboard, everyone else logs in first and then lands there.
+  const startCheckout = (product) => {
+    const id = encodeURIComponent(product.id);
+    navigate(isLoggedIn() ? `/dashboard?buy=${id}` : `/login?buy=${id}`);
+  };
   return (
     <div className="min-h-screen bg-white font-sans text-ew-ink">
       <Navbar onOpenLogin={onOpenLogin} />
       <main className="overflow-x-clip">
         <Hero />
         <Marquee />
-        <ProductsSection onCheckout={setCheckoutProduct} />
+        <ProductsSection onCheckout={startCheckout} />
         <ProblemSection />
         <FeaturesSection />
         <PreviewSection />
@@ -819,7 +828,6 @@ export function V1Page({ onOpenLogin }) {
         <CtaSection />
       </main>
       <Footer onOpenLogin={onOpenLogin} />
-      <CheckoutReminderModal product={checkoutProduct} onClose={() => setCheckoutProduct(null)} />
     </div>
   );
 }

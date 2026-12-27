@@ -6,11 +6,12 @@ import { LoginPage } from './components/LoginPage';
 import { MemberApp } from './app/member/MemberApp';
 import { AdminApp } from './app/admin/AdminApp';
 import { navigate, useLocation } from './router';
+import { setLoggedIn } from './app/session';
 
 /**
  * Routes
  *   /            landing (default v1; ?v=2 and ?v=3 for the other variants)
- *   /login       Google-only login (no register page: accounts come from purchases)
+ *   /login       Google-only login (?buy=<productId> continues to the billing popup)
  *   /dashboard/* member area
  *   /admin/*     admin panel
  */
@@ -27,7 +28,10 @@ export default function App() {
   const [showIntro] = useState(() => path === '/' && getVariant(search) === 'v3');
 
   const openLogin = () => navigate('/login');
-  const logout = () => navigate('/login');
+  const logout = () => {
+    setLoggedIn(false);
+    navigate('/login');
+  };
 
   if (path === '/admin' || path.startsWith('/admin/')) {
     return <AdminApp path={path} onLogout={logout} />;
@@ -36,11 +40,16 @@ export default function App() {
     return <MemberApp path={path} search={search} onLogout={logout} />;
   }
   if (path === '/login') {
+    const buy = new URLSearchParams(search).get('buy');
     return (
       <LoginPage
+        buyProductId={buy}
         onBackHome={() => navigate('/')}
         onSeeProducts={() => navigate('/#produk')}
-        onLoginSuccess={() => navigate('/dashboard')}
+        onLoginSuccess={() => {
+          setLoggedIn(true);
+          navigate(buy ? `/dashboard?buy=${encodeURIComponent(buy)}` : '/dashboard');
+        }}
       />
     );
   }

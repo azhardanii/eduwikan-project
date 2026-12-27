@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { Check, CheckCircle2, Clock, Link as LinkIcon, RotateCcw, ShieldCheck, X } from 'lucide-react';
-import { APP_PRODUCTS, SAMPLE_AFFILIATES } from '../../data/appData';
+import { SAMPLE_AFFILIATES } from '../../data/appData';
 import { emptyApplication, useAffiliateApplication } from '../affiliateStore';
 import { useAdmin } from './adminStore';
 
-const defaultLink = (product, code) => `${product.href}?aff=${code}`;
+const defaultLink = (product, code) => `${product.mayarUrl}?aff=${code}`;
 
 export function AffiliateAdminPage() {
-  const { showToast } = useAdmin();
+  const { showToast, products } = useAdmin();
   const [application, setApplication] = useAffiliateApplication();
   const [reviewing, setReviewing] = useState(false);
   const [code, setCode] = useState('');
@@ -21,7 +21,7 @@ export function AffiliateAdminPage() {
 
   const openReview = () => {
     setCode(application.referralCode);
-    setLinks(Object.fromEntries(APP_PRODUCTS.map((p) => [p.id, application.productLinks?.[p.id] || defaultLink(p, application.referralCode)])));
+    setLinks(Object.fromEntries(products.map((p) => [p.id, application.productLinks?.[p.id] || defaultLink(p, application.referralCode)])));
     setReviewing(true);
   };
 
@@ -116,7 +116,7 @@ export function AffiliateAdminPage() {
           </label>
           <p className="mt-5 text-sm font-semibold text-ew-ink">Link Affiliate per Produk</p>
           <div className="mt-2 space-y-3">
-            {APP_PRODUCTS.map((p) => (
+            {products.map((p) => (
               <label key={p.id} className="block text-sm text-ew-muted">{p.emoji} {p.title}
                 <span className="relative mt-1 block">
                   <LinkIcon className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ew-muted" />

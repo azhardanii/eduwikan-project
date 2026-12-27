@@ -1,13 +1,4 @@
 import { useEffect, useState } from 'react';
-import {
-  Award,
-  BookOpen,
-  Briefcase,
-  ClipboardCheck,
-  FileSpreadsheet,
-  Link2,
-  PlayCircle,
-} from 'lucide-react';
 import { assetUrl } from '../utils/assetUrl';
 
 export const LOGO_SRC = assetUrl('images/logo-eduwikan.png');
@@ -22,16 +13,6 @@ export function BrandLogo({ dark = false, size = 'h-10 w-10', className = '' }) 
     </span>
   );
 }
-
-export const SECTION_ICONS = {
-  book: BookOpen,
-  briefcase: Briefcase,
-  play: PlayCircle,
-  file: FileSpreadsheet,
-  award: Award,
-  clipboard: ClipboardCheck,
-  link: Link2,
-};
 
 /** useState that survives reloads (demo persistence until a real backend exists). */
 export function usePersistentState(key, initial) {

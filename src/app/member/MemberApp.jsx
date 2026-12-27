@@ -1,46 +1,34 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Menu } from 'lucide-react';
 import { linkProps, navigate } from '../../router';
 import {
-  APP_PRODUCTS,
   DEMO_MEMBER,
   INITIAL_APPLICATIONS,
   INITIAL_CHECKED,
   INITIAL_LEARNED_QUESTIONS,
-  INITIAL_USED_DOCS,
-  MODULES,
-  productById,
 } from '../../data/appData';
-import { CheckoutReminderModal } from '../../components/CheckoutReminderModal';
+import { CAREER_TOOLS_ID } from '../../data/catalog';
 import { Toast, usePersistentState, useToast } from '../shared';
-import { ownedProductsFor, useContent, useUsers } from '../contentStore';
+import { ownedProductsFor, unlockedAccess, useAccess, useOrders, useProducts, useUsers } from '../catalogStore';
 import { MemberContext } from './memberStore';
 import { MemberSidebar } from './MemberSidebar';
 import { BerandaPage, KelasInteraktifPage, ProdukPage } from './HomePages';
-import {
-  MaterialsListPage,
-  ModuleReaderPage,
-  NotFound,
-  ProductOverviewPage,
-  SectionPage,
-} from './ProductPages';
+import { AccessViewerPage, NotFound, ProductDetailPage } from './AccessPages';
 import {
   CareerSummaryPage,
   ChecklistPage,
-  DocumentsPage,
   InterviewPage,
   QuestionsPage,
   TrackerPage,
 } from './CareerPages';
 import { AccountPage, Avatar } from './AccountPage';
 import { AffiliatePage } from './AffiliatePage';
+import { BillingModal } from './BillingModal';
 import { LockedBanner, LockedPanel } from './ui';
 
 const INITIAL_PROGRESS = {
-  completedModules: ['excel-1', 'admin-1', 'star-method'],
   watchedVideos: [],
-  usedFiles: ['f-latihan', 'f-absensi', 'f-shortcut', 'l-sertifikat'],
-  usedDocs: INITIAL_USED_DOCS,
+  usedFiles: [],
   learnedQuestions: INITIAL_LEARNED_QUESTIONS,
   checked: INITIAL_CHECKED,
 };
@@ -56,18 +44,9 @@ function resolve(segments, search) {
   if (!a) return { page: <BerandaPage />, active: '/dashboard' };
   if (a === 'produk') return { page: <ProdukPage />, active: '/dashboard/produk' };
   if (a === 'kelas-interaktif') return { page: <KelasInteraktifPage />, active: '/dashboard/kelas-interaktif' };
-  if (a === 'excel' || a === 'accounting') {
-    if (!b) return { page: <ProductOverviewPage productId={a} />, active: `/dashboard/${a}` };
-    return { page: <SectionPage key={b} productId={a} sectionId={b} />, active: `/dashboard/${a}/${b}` };
-  }
-  if (a === 'materials') {
-    if (!b) return { page: <MaterialsListPage />, active: '/dashboard/career', career: true };
-    const mod = MODULES[b];
-    const active = mod?.sectionId ? `/dashboard/${mod.productId}/${mod.sectionId}` : '/dashboard/career';
-    return { page: <ModuleReaderPage key={b} moduleId={b} />, active, career: mod?.productId === 'career' };
-  }
+  if (a === 'p' && b) return { page: <ProductDetailPage key={b} productId={b} />, active: `/dashboard/p/${b}` };
+  if (a === 'akses' && b) return { page: <AccessViewerPage key={b} accessId={b} />, active: `/dashboard/akses/${b}` };
   if (a === 'career') return { page: <CareerSummaryPage />, active: '/dashboard/career', career: true };
-  if (a === 'documents') return { page: <DocumentsPage category={b} />, active: '/dashboard/documents', career: true };
   if (a === 'interview' && b === 'questions') {
     return { page: <QuestionsPage key={search} initialCategory={params.get('cat')} />, active: '/dashboard/interview/questions', career: true };
   }
@@ -81,13 +60,15 @@ function resolve(segments, search) {
 
 export function MemberApp({ path, search, onLogout }) {
   const [memberData, setMemberData] = usePersistentState('member', DEMO_MEMBER);
-  const [progress, setProgress] = usePersistentState('progress', INITIAL_PROGRESS);
+  const [progress, setProgress] = usePersistentState('progress-v2', INITIAL_PROGRESS);
   const [applications, setApplications] = usePersistentState('applications', INITIAL_APPLICATIONS);
-  const [checkoutProduct, setCheckoutProduct] = useState(null);
+  const [users, setUsers] = useUsers();
+  const [products] = useProducts();
+  const [access] = useAccess();
+  const [orders, setOrders] = useOrders();
+  const [billingProduct, setBillingProduct] = useState(null);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [toast, showToast] = useToast();
-  const [users] = useUsers();
-  const { content } = useContent();
 
   const member = useMemo(() => {
     const parts = memberData.name.trim().split(/\s+/);
@@ -99,32 +80,66 @@ export function MemberApp({ path, search, onLogout }) {
   }, [memberData]);
   // Access comes from the admin panel's user list (Pengguna), matched by Gmail.
   const owned = ownedProductsFor(users, member.email);
+  const unlocked = unlockedAccess(products, owned);
+
+  /** After a successful payment: open the product for this member (creating
+   *  the account row if the Gmail isn't registered yet, like the real webhook). */
+  const grantProduct = (productId) => {
+    setUsers((list) => {
+      const exists = list.some((u) => u.email.toLowerCase() === member.email.toLowerCase());
+      if (!exists) {
+        return [{ id: `u${Date.now()}`, name: member.name, email: member.email, role: 'member', products: [productId], lastActive: 'Baru saja', active: true, joinedAt: 'Hari ini' }, ...list];
+      }
+      return list.map((u) => (u.email.toLowerCase() === member.email.toLowerCase() && !u.products.includes(productId)
+        ? { ...u, products: [...u.products, productId] }
+        : u));
+    });
+  };
+
+  // Landing "Mulai Sekarang" -> login -> /dashboard?buy=<productId>: open billing right away.
+  const buyId = new URLSearchParams(search).get('buy');
+  useEffect(() => {
+    if (!buyId) return;
+    const product = products.find((p) => p.id === buyId);
+    navigate(path, { replace: true });
+    if (!product) return;
+    if (owned.includes(product.id)) {
+      showToast(`${product.short} udah kamu punya`);
+      navigate(`/dashboard/p/${product.id}`, { replace: true });
+    } else {
+      setBillingProduct(product);
+    }
+  }, [buyId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const ctx = {
     member,
     owned,
-    content,
+    unlocked,
+    products,
+    access,
+    orders,
+    setOrders,
+    grantProduct,
     progress,
     setProgress,
     applications,
     setApplications,
     navigate,
     showToast,
-    openCheckout: setCheckoutProduct,
+    openBilling: setBillingProduct,
     updateMember: (patch) => setMemberData((m) => ({ ...m, ...patch })),
   };
 
   const segments = path.split('/').filter(Boolean);
   const { page, active, career } = resolve(segments, search);
-  const careerLocked = career && !owned.includes('career');
-  const careerProduct = productById('career');
+  const careerLocked = career && !unlocked.has(CAREER_TOOLS_ID);
+  const careerProduct = products.find((p) => p.accessIds.includes(CAREER_TOOLS_ID));
 
   return (
     <MemberContext.Provider value={ctx}>
       <div className="flex min-h-screen bg-ew-bg font-sans text-ew-ink">
         <MemberSidebar
           activeTo={active}
-          owned={owned}
           showAdminLink={SHOW_ADMIN_LINK}
           onLogout={onLogout}
           mobileOpen={mobileOpen}
@@ -139,26 +154,27 @@ export function MemberApp({ path, search, onLogout }) {
             <a {...linkProps('/dashboard/account')} className="flex items-center gap-3">
               <span className="hidden text-right sm:block">
                 <span className="block text-[15px] font-semibold leading-tight text-ew-ink">{member.name}</span>
-                <span className="text-xs text-ew-muted">{owned.length} dari {APP_PRODUCTS.length} produk</span>
+                <span className="text-xs text-ew-muted">{owned.length} dari {products.length} produk</span>
               </span>
               <Avatar member={member} />
             </a>
           </header>
           <main className="mx-auto w-full max-w-[1200px] flex-1 px-4 py-7 sm:px-8 sm:py-8">
             {careerLocked ? (
-              <>
-                <LockedBanner product={careerProduct} />
-                <LockedPanel product={careerProduct} />
-              </>
+              careerProduct ? (
+                <>
+                  <LockedBanner product={careerProduct} />
+                  <LockedPanel product={careerProduct} />
+                </>
+              ) : <NotFound />
             ) : (
               page
             )}
           </main>
         </div>
       </div>
-      <CheckoutReminderModal product={checkoutProduct} onClose={() => setCheckoutProduct(null)} />
+      {billingProduct && <BillingModal product={billingProduct} onClose={() => setBillingProduct(null)} />}
       <Toast message={toast} />
     </MemberContext.Provider>
   );
 }
-

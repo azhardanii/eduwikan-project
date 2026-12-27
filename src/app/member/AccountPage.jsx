@@ -1,7 +1,6 @@
 import { useRef, useState } from 'react';
 import { Camera, CheckCircle2, Lock, ShieldCheck, UserCircle2 } from 'lucide-react';
 import { linkProps } from '../../router';
-import { APP_PRODUCTS } from '../../data/appData';
 import { GoogleIcon, Tag } from '../shared';
 import { useMember } from './memberStore';
 import { Card, PageTitle } from './ui';
@@ -17,7 +16,7 @@ export function Avatar({ member, className = 'h-10 w-10 text-sm' }) {
 }
 
 export function AccountPage() {
-  const { member, owned, updateMember, showToast } = useMember();
+  const { member, owned, products, updateMember, showToast } = useMember();
   const [name, setName] = useState(member.name);
   const fileRef = useRef(null);
 
@@ -69,7 +68,7 @@ export function AccountPage() {
               <a {...linkProps('/dashboard/produk')} className="text-[15px] font-semibold text-ew-ink hover:underline">Riwayat pembayaran</a>
             </div>
             <div className="mt-4 grid gap-3 md:grid-cols-3">
-              {APP_PRODUCTS.map((p) => {
+              {products.map((p) => {
                 const has = owned.includes(p.id);
                 return (
                   <div key={p.id} className={`rounded-xl p-4 ${has ? 'bg-emerald-50/70' : 'bg-ew-bg'}`}>

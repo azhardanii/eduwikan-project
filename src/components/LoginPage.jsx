@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ArrowLeft, CheckCircle2, Loader2, Mail, ShoppingBag } from 'lucide-react';
 import { BrandLogo, GoogleIcon, LOGO_SRC } from '../app/shared';
+import { useProducts } from '../app/catalogStore';
 
 const HIGHLIGHTS = [
   'Belajar Excel dari 0 sampai Pivot Table',
@@ -9,12 +10,14 @@ const HIGHLIGHTS = [
 ];
 
 /**
- * Login is Google-only. There is no register page: an account is created
- * automatically when someone completes a purchase with their Gmail address
- * (Mayar checkout webhook), so this page only signs existing buyers in.
+ * Login is Google-only; there is no register page. The first Google sign-in
+ * creates the account. Coming from a landing "Beli" button (?buy=<id>), the
+ * member lands on the dashboard with the billing popup already open.
  */
-export function LoginPage({ onBackHome, onLoginSuccess, onSeeProducts }) {
+export function LoginPage({ onBackHome, onLoginSuccess, onSeeProducts, buyProductId }) {
   const [loading, setLoading] = useState(false);
+  const [products] = useProducts();
+  const buyProduct = buyProductId && products.find((p) => p.id === buyProductId);
 
   const handleGoogleLogin = () => {
     // TODO: replace with the real Google Sign-In (Firebase Auth / GIS) call.
@@ -65,8 +68,24 @@ export function LoginPage({ onBackHome, onLoginSuccess, onSeeProducts }) {
         </div>
 
         <div className="mx-auto flex w-full max-w-[448px] flex-1 flex-col justify-center py-12">
-          <h2 className="text-[34px] font-extrabold tracking-tight">Hai, welcome back!</h2>
-          <p className="mt-2 text-lg text-ew-muted">Login dulu yuk, lanjutin persiapan kariermu.</p>
+          {buyProduct ? (
+            <>
+              <h2 className="text-[34px] font-extrabold tracking-tight">Satu langkah lagi!</h2>
+              <p className="mt-2 text-lg text-ew-muted">Login pakai Google dulu, abis itu halaman pembayaran langsung muncul.</p>
+              <div className="mt-5 flex items-center justify-between gap-3 rounded-2xl border border-ew-line p-4">
+                <span className="min-w-0">
+                  <span className="block truncate font-semibold text-ew-ink">{buyProduct.emoji} {buyProduct.title}</span>
+                  <span className="text-sm text-ew-muted">Sekali bayar, akses selamanya</span>
+                </span>
+                <span className="shrink-0 text-lg font-extrabold text-ew-ink">Rp{buyProduct.price.toLocaleString('id-ID')}</span>
+              </div>
+            </>
+          ) : (
+            <>
+              <h2 className="text-[34px] font-extrabold tracking-tight">Hai, welcome back!</h2>
+              <p className="mt-2 text-lg text-ew-muted">Login dulu yuk, lanjutin persiapan kariermu.</p>
+            </>
+          )}
 
           <button
             type="button"
@@ -89,13 +108,13 @@ export function LoginPage({ onBackHome, onLoginSuccess, onSeeProducts }) {
               <Mail className="h-4 w-4" />
             </span>
             <p className="text-sm leading-relaxed text-ew-muted">
-              <span className="font-bold text-ew-ink">Pakai Gmail yang sama dengan saat checkout.</span>{' '}
-              Produk yang udah kamu beli otomatis muncul di akunmu.
+              <span className="font-bold text-ew-ink">Cukup satu akun Google.</span>{' '}
+              Nggak perlu daftar atau bikin password. Semua produk yang kamu beli tersimpan di akun ini.
             </p>
           </div>
 
           <p className="mt-8 text-center text-sm text-ew-muted">
-            Belum punya akun? Akun dibuat otomatis setelah kamu membeli produk.{' '}
+            Belum punya akun? Langsung login pakai Google, akunmu dibuat otomatis.{' '}
             <button
               type="button"
               onClick={onSeeProducts}

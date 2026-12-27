@@ -1,9 +1,7 @@
 import { useEffect, useRef } from 'react';
 import {
   Briefcase,
-  Calculator,
   CircleHelp,
-  FileText,
   HandCoins,
   LayoutDashboard,
   LayoutGrid,
@@ -11,65 +9,64 @@ import {
   Lock,
   LogOut,
   MessagesSquare,
+  Package,
   ShieldCheck,
   ShoppingBag,
-  Table2,
   UserRound,
   Video,
   X,
 } from 'lucide-react';
 import { linkProps } from '../../router';
-import { PRODUCT_SECTIONS } from '../../data/appData';
-import { BrandLogo, SECTION_ICONS } from '../shared';
+import { CAREER_TOOLS_ID } from '../../data/catalog';
+import { BrandLogo } from '../shared';
+import { useMember } from './memberStore';
+import { ACCESS_ICON, accessPath } from './AccessPages';
 
-const sectionLinks = (productId) =>
-  PRODUCT_SECTIONS[productId].map((s) => ({
-    to: `/dashboard/${productId}/${s.id}`,
-    label: s.title,
-    icon: SECTION_ICONS[s.icon],
-    sub: true,
-  }));
-
-export const MEMBER_NAV = [
-  {
-    items: [
-      { to: '/dashboard', label: 'Beranda', icon: LayoutGrid },
-      { to: '/dashboard/produk', label: 'Produk & Pembelian', icon: ShoppingBag },
-      { to: '/dashboard/kelas-interaktif', label: 'Kelas Interaktif', icon: Video, soon: true },
-    ],
-  },
-  {
-    title: 'Excel',
-    productId: 'excel',
-    items: [{ to: '/dashboard/excel', label: 'Ringkasan', icon: Table2, summary: true }, ...sectionLinks('excel')],
-  },
-  {
-    title: 'Accounting',
-    productId: 'accounting',
-    items: [{ to: '/dashboard/accounting', label: 'Ringkasan', icon: Calculator, summary: true }, ...sectionLinks('accounting')],
-  },
-  {
-    title: 'Career',
-    productId: 'career',
-    items: [
-      { to: '/dashboard/career', label: 'Ringkasan Karier', icon: LayoutDashboard, summary: true },
-      { to: '/dashboard/documents', label: 'My Career Documents', icon: FileText, sub: true },
-      { to: '/dashboard/interview', label: 'Interview Preparation', icon: MessagesSquare, sub: true },
-      { to: '/dashboard/interview/questions', label: 'Interview Questions', icon: CircleHelp, sub: true },
-      { to: '/dashboard/tracker', label: 'Job Application Tracker', icon: Briefcase, sub: true },
-      { to: '/dashboard/checklist', label: 'Career Checklist', icon: ListChecks, sub: true },
-    ],
-  },
-  {
-    title: 'Akun',
-    items: [
-      { to: '/dashboard/affiliate', label: 'Affiliate', icon: HandCoins },
-      { to: '/dashboard/account', label: 'My Account', icon: UserRound },
-    ],
-  },
+const CAREER_LINKS = [
+  { to: '/dashboard/career', label: 'Ringkasan Karier', icon: LayoutDashboard, sub: true },
+  { to: '/dashboard/interview', label: 'Interview Preparation', icon: MessagesSquare, sub: true },
+  { to: '/dashboard/interview/questions', label: 'Interview Questions', icon: CircleHelp, sub: true },
+  { to: '/dashboard/tracker', label: 'Job Application Tracker', icon: Briefcase, sub: true },
+  { to: '/dashboard/checklist', label: 'Career Checklist', icon: ListChecks, sub: true },
 ];
 
-export function MemberSidebar({ activeTo, owned, showAdminLink, onLogout, mobileOpen, onClose }) {
+/** Menu built from the catalog: one group per product, listing its access items. */
+function buildNav(products, access, owned) {
+  const productGroups = products.map((p) => {
+    const items = p.accessIds
+      .map((id) => access.find((x) => x.id === id))
+      .filter(Boolean)
+      .flatMap((item) => (item.id === CAREER_TOOLS_ID
+        ? CAREER_LINKS
+        : [{ to: accessPath(item), label: item.title, icon: ACCESS_ICON[item.type], sub: true }]));
+    return {
+      title: p.short || p.title,
+      locked: !owned.includes(p.id),
+      items: [{ to: `/dashboard/p/${p.id}`, label: 'Ringkasan', icon: Package, summary: true }, ...items],
+    };
+  });
+  return [
+    {
+      items: [
+        { to: '/dashboard', label: 'Beranda', icon: LayoutGrid },
+        { to: '/dashboard/produk', label: 'Produk & Pembelian', icon: ShoppingBag },
+        { to: '/dashboard/kelas-interaktif', label: 'Kelas Interaktif', icon: Video, soon: true },
+      ],
+    },
+    ...productGroups,
+    {
+      title: 'Akun',
+      items: [
+        { to: '/dashboard/affiliate', label: 'Affiliate', icon: HandCoins },
+        { to: '/dashboard/account', label: 'My Account', icon: UserRound },
+      ],
+    },
+  ];
+}
+
+export function MemberSidebar({ activeTo, showAdminLink, onLogout, mobileOpen, onClose }) {
+  const { products, access, owned } = useMember();
+  const nav = buildNav(products, access, owned);
   const navRef = useRef(null);
   // Keep the current page visible in the (long) scrollable menu.
   useEffect(() => {
@@ -88,7 +85,7 @@ export function MemberSidebar({ activeTo, owned, showAdminLink, onLogout, mobile
       </div>
 
       <nav ref={navRef} className="flex-1 overflow-y-auto px-3 pb-4" aria-label="Menu member">
-        {MEMBER_NAV.map((group, gi) => (
+        {nav.map((group, gi) => (
           <div key={gi} className={group.title ? 'mt-5' : ''}>
             {group.title && (
               <p className="mb-1.5 px-3 text-xs font-semibold uppercase tracking-wider text-white/50">{group.title}</p>
@@ -96,11 +93,11 @@ export function MemberSidebar({ activeTo, owned, showAdminLink, onLogout, mobile
             <ul className="space-y-0.5">
               {group.items.map((item) => {
                 const active = item.to === activeTo;
-                const locked = item.summary && group.productId && !owned.includes(group.productId);
+                const locked = item.summary && group.locked;
                 const Icon = item.icon;
                 const props = linkProps(item.to);
                 return (
-                  <li key={item.to}>
+                  <li key={item.to + item.label}>
                     <a
                       {...props}
                       onClick={(e) => { props.onClick(e); onClose(); }}

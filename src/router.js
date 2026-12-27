@@ -23,11 +23,11 @@ export function buildAppUrl(subPath, search = '') {
 const NAV_EVENT = 'eduwikan:navigate';
 
 /** Push a new in-app path ("/dashboard/excel", "/?v=2", "/#produk"). */
-export function navigate(to) {
+export function navigate(to, { replace = false } = {}) {
   const [pathAndSearch, hash = ''] = to.split('#');
   const [path, query] = pathAndSearch.split('?');
   const url = buildAppUrl(path || '/', query ? `?${query}` : '') + (hash ? `#${hash}` : '');
-  window.history.pushState({}, '', url);
+  window.history[replace ? 'replaceState' : 'pushState']({}, '', url);
   window.dispatchEvent(new Event(NAV_EVENT));
   if (hash) {
     requestAnimationFrame(() => {

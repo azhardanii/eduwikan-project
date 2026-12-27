@@ -13,7 +13,6 @@ import {
 } from 'lucide-react';
 import { linkProps } from '../../router';
 import {
-  APP_PRODUCTS,
   MAYAR_AFFILIATE_INVITE_URL,
   MAYAR_DASHBOARD_URL,
   RESERVED_REFERRAL_CODES,
@@ -21,6 +20,7 @@ import {
   generateReferralCode,
 } from '../../data/appData';
 import { useAffiliateApplication } from '../affiliateStore';
+import { useMember } from './memberStore';
 import { Card, PageTitle } from './ui';
 
 const TAKEN_CODES = [...SAMPLE_AFFILIATES.map((a) => a.referralCode), ...RESERVED_REFERRAL_CODES];
@@ -146,6 +146,7 @@ function PendingState({ application }) {
 }
 
 function ApprovedState({ application }) {
+  const { products } = useMember();
   const [copied, setCopied] = useState(false);
   const link = `https://eduwikan.id?reff=${application.referralCode}`;
   const copy = async () => {
@@ -189,7 +190,7 @@ function ApprovedState({ application }) {
           Pembelian produk berikut dari link <strong className="text-ew-ink">?reff={application.referralCode}</strong> otomatis menghasilkan komisi untuk akunmu.
         </p>
         <div className="mt-5 grid gap-3 md:grid-cols-3">
-          {APP_PRODUCTS.map((p) => (
+          {products.map((p) => (
             <div key={p.id} className="flex items-center justify-between gap-3 rounded-2xl bg-ew-bg px-4 py-3.5">
               <div className="min-w-0">
                 <p className="truncate font-semibold text-ew-ink">{p.emoji} {p.title}</p>
