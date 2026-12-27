@@ -9,6 +9,7 @@ import {
   productById,
 } from '../../data/appData';
 import { ProgressBar, SECTION_ICONS } from '../shared';
+import { contentIn } from '../contentStore';
 import { toggleIn, useMember } from './memberStore';
 import {
   BackLink,
@@ -31,22 +32,46 @@ export function moduleProgress(productId, completedModules) {
   return { done, total: ids.length, pct: ids.length ? Math.round((done / ids.length) * 100) : 0 };
 }
 
-function sectionMeta(section, progress) {
-  const n = section.items.length;
-  if (section.type === 'modules') {
-    const done = section.items.filter((id) => progress.completedModules.includes(id)).length;
-    return (
-      <>
-        {n} modul{done > 0 && <span className="text-emerald-600"> · {done} selesai</span>}
-      </>
-    );
-  }
-  if (section.type === 'videos') return `${n} video`;
-  return `${n} file`;
+function sectionMeta(section, progress, rows) {
+  const videos = rows.filter((r) => r.format === 'Video').length;
+  const files = rows.length - videos;
+  const parts = [];
+  if (section.type === 'modules') parts.push(`${section.items.length} modul`);
+  if (videos) parts.push(`${videos} video`);
+  if (files) parts.push(`${files} file`);
+  const done = section.type === 'modules' ? section.items.filter((id) => progress.completedModules.includes(id)).length : 0;
+  return (
+    <>
+      {parts.join(' · ') || 'Segera diisi'}
+      {done > 0 && <span className="text-emerald-600"> · {done} selesai</span>}
+    </>
+  );
+}
+
+/** Videos, PDFs, Google templates and links of one section. */
+function ContentGrid({ rows, progress, toggle, onPlay }) {
+  return (
+    <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+      {rows.map((r) => (r.format === 'Video' ? (
+        <VideoCard
+          key={r.id}
+          video={r}
+          watched={progress.watchedVideos.includes(r.id)}
+          onPlay={() => {
+            onPlay(r);
+            if (r.url && !progress.watchedVideos.includes(r.id)) toggle('watchedVideos', r.id);
+          }}
+          onToggleWatched={() => toggle('watchedVideos', r.id)}
+        />
+      ) : (
+        <ResourceCard key={r.id} item={r} used={progress.usedFiles.includes(r.id)} onToggleUsed={() => toggle('usedFiles', r.id)} />
+      )))}
+    </div>
+  );
 }
 
 export function ProductOverviewPage({ productId }) {
-  const { owned, progress } = useMember();
+  const { owned, progress, content } = useMember();
   const product = productById(productId);
   const isOwned = owned.includes(productId);
   const sections = PRODUCT_SECTIONS[productId];
@@ -88,7 +113,7 @@ export function ProductOverviewPage({ productId }) {
             icon={SECTION_ICONS[s.icon]}
             title={s.title}
             description={s.description}
-            meta={sectionMeta(s, progress)}
+            meta={sectionMeta(s, progress, contentIn(content, productId, s.id))}
             locked={!isOwned}
           />
         ))}
@@ -98,7 +123,7 @@ export function ProductOverviewPage({ productId }) {
 }
 
 export function SectionPage({ productId, sectionId }) {
-  const { owned, progress, setProgress } = useMember();
+  const { owned, progress, setProgress, content } = useMember();
   const [playing, setPlaying] = useState(null);
   const product = productById(productId);
   const section = findSection(productId, sectionId);
@@ -107,12 +132,15 @@ export function SectionPage({ productId, sectionId }) {
   const Icon = SECTION_ICONS[section.icon];
 
   const toggle = (key, id) => setProgress((p) => ({ ...p, [key]: toggleIn(p[key], id) }));
+  const rows = contentIn(content, productId, sectionId);
+  const grid = rows.length > 0 && <ContentGrid rows={rows} progress={progress} toggle={toggle} onPlay={setPlaying} />;
 
   let body;
   if (!isOwned) {
     body = <LockedPanel product={product} />;
   } else if (section.type === 'modules') {
     body = (
+      <>
       <div className="grid gap-4 lg:grid-cols-2">
         {section.items.map((id) => {
           const m = MODULES[id];
@@ -134,31 +162,12 @@ export function SectionPage({ productId, sectionId }) {
           );
         })}
       </div>
-    );
-  } else if (section.type === 'videos') {
-    body = (
-      <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-        {section.items.map((v) => (
-          <VideoCard
-            key={v.id}
-            video={v}
-            watched={progress.watchedVideos.includes(v.id)}
-            onPlay={() => {
-              setPlaying(v);
-              if (!progress.watchedVideos.includes(v.id)) toggle('watchedVideos', v.id);
-            }}
-            onToggleWatched={() => toggle('watchedVideos', v.id)}
-          />
-        ))}
-      </div>
+      {grid && <><h2 className="mb-4 mt-9 text-xl font-bold text-ew-ink">File pendukung</h2>{grid}</>}
+      </>
     );
   } else {
-    body = (
-      <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-        {section.items.map((f) => (
-          <ResourceCard key={f.id} item={f} used={progress.usedFiles.includes(f.id)} onToggleUsed={() => toggle('usedFiles', f.id)} />
-        ))}
-      </div>
+    body = grid || (
+      <p className="rounded-2xl border border-dashed border-ew-line bg-white px-6 py-12 text-center text-ew-muted">Isi bagian ini lagi disiapin admin.</p>
     );
   }
 

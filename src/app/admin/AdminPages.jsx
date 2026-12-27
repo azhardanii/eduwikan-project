@@ -3,13 +3,13 @@ import {
   Activity,
   BookOpen,
   CircleCheck,
-  Download,
   Eye,
   FileText,
   MessageSquareText,
   Pencil,
   Plus,
   Receipt,
+  RotateCcw,
   Save,
   Search,
   Ban,
@@ -27,16 +27,15 @@ import {
   ADMIN_ACTIVITY,
   ADMIN_ORDERS,
   APP_PRODUCTS,
-  CAREER_DOCUMENTS,
-  DOC_CATEGORIES,
   INTERVIEW_QUESTIONS,
   MODULES,
   PAYMENT_STATUS,
-  PRODUCT_SECTIONS,
   QUESTION_CATEGORIES,
   formatRupiah,
   productById,
 } from '../../data/appData';
+import { CONTENT_FORMATS, FORMAT_LABEL } from '../../data/productContent';
+import { resolveUrl, sectionLabel, sectionOptions } from '../contentStore';
 import { Tag } from '../shared';
 import { useAdmin } from './adminStore';
 
@@ -128,10 +127,9 @@ function ConfirmModal({ text, onCancel, onConfirm, label = 'Hapus' }) {
 /* ------------------------------ Overview ----------------------------- */
 
 export function OverviewPage() {
-  const { users, navigate } = useAdmin();
+  const { users, navigate, content } = useAdmin();
   const paid = ADMIN_ORDERS.filter((o) => o.status === 'paid');
   const owners = (id) => users.filter((u) => u.products.includes(id)).length;
-  const docCount = CAREER_DOCUMENTS.length + Object.values(PRODUCT_SECTIONS).flat().filter((s) => s.type !== 'modules').reduce((n, s) => n + s.items.length, 0);
   const stats = [
     [Users, users.length, 'Total Pengguna'],
     [UserCheck, users.filter((u) => u.products.length > 0).length, 'Punya Minimal 1 Produk'],
@@ -140,7 +138,7 @@ export function OverviewPage() {
     ...APP_PRODUCTS.map((p) => [UserCheck, owners(p.id), `Pemilik ${p.short}`]),
     [Zap, users.filter((u) => /menit|jam/.test(u.lastActive) || /^[1-7] hari/.test(u.lastActive)).length, 'Aktif 7 Hari Terakhir'],
     [UserX, users.filter((u) => !u.active).length, 'Akun Dinonaktifkan'],
-    [FileText, docCount, 'Dokumen'],
+    [FileText, content.length, 'Isi Produk (video & file)'],
     [BookOpen, Object.keys(MODULES).length, 'Materi'],
     [MessageSquareText, INTERVIEW_QUESTIONS.length, 'Pertanyaan Interview'],
   ];
@@ -272,7 +270,7 @@ export function UsersPage() {
     <>
       <Title
         title="Kelola Pengguna"
-        subtitle="Tambah, edit, nonaktifkan pengguna, dan buka akses produk secara manual."
+        subtitle="Tambah, edit, nonaktifkan pengguna, dan buka akses produk secara manual. Akses yang dibuka atau dicabut di sini langsung berlaku di dashboard member (akun demo: Nadia Putri)."
         action={<YellowBtn onClick={() => setEditing('new')}><UserPlus className="h-4 w-4" /> Tambah Pengguna</YellowBtn>}
       />
       <div className="mb-5 flex flex-col gap-3 sm:flex-row">
@@ -496,32 +494,23 @@ export function PaymentsPage() {
 
 /* ----------------------------- Materials ----------------------------- */
 
-export function buildMaterialRows() {
-  const docs = CAREER_DOCUMENTS.map((d) => ({
-    id: d.id, title: d.title, product: 'career',
-    category: DOC_CATEGORIES.find((c) => c.id === d.category).label,
-    format: d.format, language: d.language, url: d.url,
-  }));
-  const fromSections = Object.entries(PRODUCT_SECTIONS).flatMap(([pid, sections]) =>
-    sections
-      .filter((s) => s.type !== 'modules')
-      .flatMap((s) => s.items.map((it) => ({
-        id: it.id, title: it.title, product: pid, category: s.title,
-        format: s.type === 'videos' ? 'Video' : it.format, language: it.language, url: it.url,
-      }))),
-  );
-  return [...docs, ...fromSections];
-}
+const URL_HINT = {
+  Video: ['Link YouTube (status Unlisted)', 'https://youtu.be/...', 'Upload ke YouTube dengan visibilitas Unlisted (jangan Public), lalu tempel link share-nya.'],
+  PDF: ['File PDF', '/files/excel/modul.pdf atau https://drive.google.com/file/d/...', 'Taruh PDF di folder public/files/ lalu tulis path-nya, atau tempel link Google Drive (akses: siapa saja yang punya link).'],
+  Sheet: ['Link Google Sheets', 'https://docs.google.com/spreadsheets/d/...', 'Share: siapa saja yang punya link, Viewer. Member dapat tombol Buat Salinan.'],
+  Doc: ['Link Google Docs', 'https://docs.google.com/document/d/...', 'Share: siapa saja yang punya link, Viewer. Member dapat tombol Buat Salinan.'],
+  Slide: ['Link Google Slides', 'https://docs.google.com/presentation/d/...', 'Share: siapa saja yang punya link, Viewer. Member dapat tombol Buat Salinan.'],
+  Link: ['Link', 'https://', 'Link biasa, misalnya Google Form tes sertifikat.'],
+};
 
 function MaterialModal({ initial, onSave, onClose }) {
-  const [form, setForm] = useState(initial || { title: '', product: 'career', category: '', format: 'DOCX', language: 'Indonesia', url: '' });
+  const [form, setForm] = useState(initial || { title: '', description: '', product: 'excel', section: '', format: 'Video', language: 'Indonesia', url: '' });
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
-  const categories = form.product === 'career'
-    ? DOC_CATEGORIES.map((c) => c.label)
-    : PRODUCT_SECTIONS[form.product].filter((s) => s.type !== 'modules').map((s) => s.title);
+  const sections = sectionOptions(form.product);
+  const [urlLabel, urlPlaceholder, urlHelp] = URL_HINT[form.format];
   return (
     <Modal
-      title={initial ? 'Edit Materi' : 'Unggah Dokumen'}
+      title={initial ? 'Edit Materi' : 'Tambah Materi'}
       onClose={onClose}
       footer={
         <>
@@ -530,22 +519,23 @@ function MaterialModal({ initial, onSave, onClose }) {
         </>
       }
     >
-      <form id="material-form" onSubmit={(e) => { e.preventDefault(); onSave({ ...form, category: form.category || categories[0] }); }} className="space-y-4">
+      <form id="material-form" onSubmit={(e) => { e.preventDefault(); onSave({ ...form, section: form.section || sections[0].id }); }} className="space-y-4">
         <label className="block text-sm font-semibold text-ew-ink">Judul<input required value={form.title} onChange={set('title')} className={`${inputCls} mt-1.5`} /></label>
+        <label className="block text-sm font-semibold text-ew-ink">Deskripsi singkat<textarea rows={2} value={form.description} onChange={set('description')} className={`${inputCls} mt-1.5`} /></label>
         <div className="grid grid-cols-2 gap-3">
           <label className="block text-sm font-semibold text-ew-ink">Produk
-            <select value={form.product} onChange={(e) => setForm({ ...form, product: e.target.value, category: '' })} className={`${inputCls} mt-1.5`}>
+            <select value={form.product} onChange={(e) => setForm({ ...form, product: e.target.value, section: '' })} className={`${inputCls} mt-1.5`}>
               {APP_PRODUCTS.map((p) => <option key={p.id} value={p.id}>{p.short}</option>)}
             </select>
           </label>
           <label className="block text-sm font-semibold text-ew-ink">Bagian
-            <select value={form.category || categories[0]} onChange={set('category')} className={`${inputCls} mt-1.5`}>
-              {categories.map((c) => <option key={c}>{c}</option>)}
+            <select value={form.section || sections[0].id} onChange={set('section')} className={`${inputCls} mt-1.5`}>
+              {sections.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
             </select>
           </label>
-          <label className="block text-sm font-semibold text-ew-ink">Format
+          <label className="block text-sm font-semibold text-ew-ink">Jenis
             <select value={form.format} onChange={set('format')} className={`${inputCls} mt-1.5`}>
-              {['DOCX', 'XLSX', 'PDF', 'PPTX', 'Video', 'Link'].map((f) => <option key={f}>{f}</option>)}
+              {CONTENT_FORMATS.map((f) => <option key={f} value={f}>{FORMAT_LABEL[f]}</option>)}
             </select>
           </label>
           <label className="block text-sm font-semibold text-ew-ink">Bahasa
@@ -555,9 +545,9 @@ function MaterialModal({ initial, onSave, onClose }) {
           </label>
         </div>
         <label className="block text-sm font-semibold text-ew-ink">
-          {form.format === 'Video' ? 'Link video (YouTube / Google Drive / MP4)' : 'Link file (Google Drive) atau tautan'}
-          <input type="url" value={form.url} onChange={set('url')} placeholder="https://" className={`${inputCls} mt-1.5`} />
-          <span className="mt-1 block text-xs font-normal text-ew-muted">Kosongin dulu kalau file-nya belum siap, member bakal lihat “File-nya lagi disiapin admin”.</span>
+          {urlLabel}
+          <input value={form.url} onChange={set('url')} placeholder={urlPlaceholder} className={`${inputCls} mt-1.5`} />
+          <span className="mt-1 block text-xs font-normal text-ew-muted">{urlHelp} Kosongin kalau belum siap, member bakal lihat “lagi disiapin admin”.</span>
         </label>
       </form>
     </Modal>
@@ -565,33 +555,34 @@ function MaterialModal({ initial, onSave, onClose }) {
 }
 
 function FileStatus({ row }) {
-  if (row.format === 'Video' || row.format === 'Link') return <Tag tone="blue">{row.url ? 'Link' : 'Belum ada link'}</Tag>;
-  return row.url ? <Tag tone="green">File terunggah</Tag> : <Tag tone="red">Belum ada file</Tag>;
+  return row.url ? <Tag tone="green">Link terisi</Tag> : <Tag tone="red">Belum ada link</Tag>;
 }
 
 export function MaterialsPage() {
-  const { materials, setMaterials, showToast } = useAdmin();
+  const { content, saveItem, removeItem, resetContent, editedCount, showToast } = useAdmin();
   const [tab, setTab] = useState('files');
   const [query, setQuery] = useState('');
   const [product, setProduct] = useState('all');
+  const [format, setFormat] = useState('all');
   const [editing, setEditing] = useState(null);
   const [deleting, setDeleting] = useState(null);
   const q = query.trim().toLowerCase();
 
   const tabs = [
-    ['files', 'Dokumen & File'],
-    ['guides', 'Materi Panduan'],
+    ['files', 'Isi Produk'],
+    ['guides', 'Materi Bacaan'],
     ['questions', 'Pertanyaan Interview'],
-    ['categories', 'Kategori'],
+    ['categories', 'Bagian'],
   ];
 
-  const fileRows = materials.filter((m) => (product === 'all' || m.product === product) && (!q || m.title.toLowerCase().includes(q)));
+  const fileRows = content.filter((m) => (product === 'all' || m.product === product) && (format === 'all' || m.format === format) && (!q || m.title.toLowerCase().includes(q)));
+  const missing = content.filter((m) => !m.url).length;
   const guideRows = Object.entries(MODULES).filter(([, m]) => (product === 'all' || m.productId === product) && (!q || m.title.toLowerCase().includes(q)));
   const questionRows = INTERVIEW_QUESTIONS.filter((x) => !q || x.question.toLowerCase().includes(q));
 
   return (
     <>
-      <Title title="Materi & File" subtitle="Unggah, edit, dan hapus materi. Tiap materi ditandai produk dan bagiannya, video cukup tempel link YouTube/Google Drive atau MP4." />
+      <Title title="Materi & File" subtitle="Isi tiap produk: video YouTube (unlisted), file PDF, dan template Google Sheets/Docs/Slides. Member yang punya aksesnya langsung bisa buka dari dashboard." />
       <div className="mb-5 flex gap-1 overflow-x-auto rounded-2xl border border-ew-line bg-white p-1.5">
         {tabs.map(([id, label]) => (
           <button
@@ -606,16 +597,38 @@ export function MaterialsPage() {
         ))}
       </div>
 
+      {tab === 'files' && (
+        <div className="mb-5 rounded-2xl border border-amber-200 bg-amber-50/80 p-4 text-sm text-ew-ink">
+          <p>
+            <strong>{content.length - missing} dari {content.length}</strong> materi sudah ada link-nya.
+            Mode simulasi: perubahan di sini cuma tersimpan di browser ini. Link permanen untuk semua member ditulis di <code className="rounded bg-white px-1.5 py-0.5">src/data/productContent.js</code>.
+          </p>
+          {editedCount > 0 && (
+            <button type="button" onClick={() => { resetContent(); showToast('Isi produk kembali ke data bawaan'); }} className="mt-2 inline-flex items-center gap-1.5 font-semibold text-ew-ink underline">
+              <RotateCcw className="h-3.5 w-3.5" /> Buang {editedCount} perubahan lokal
+            </button>
+          )}
+        </div>
+      )}
+
       {tab !== 'categories' && (
         <div className="mb-5 flex flex-col gap-3 md:flex-row">
           <SearchBox value={query} onChange={setQuery} placeholder="Cari..." />
           {tab !== 'questions' && (
-            <select value={product} onChange={(e) => setProduct(e.target.value)} aria-label="Filter produk" className={`${inputCls} md:w-52`}>
+            <select value={product} onChange={(e) => setProduct(e.target.value)} aria-label="Filter produk" className={`${inputCls} md:w-48`}>
               <option value="all">Semua produk</option>
               {APP_PRODUCTS.map((p) => <option key={p.id} value={p.id}>{p.short}</option>)}
             </select>
           )}
-          {tab === 'files' && <YellowBtn onClick={() => setEditing('new')}><Plus className="h-4 w-4" /> Unggah Dokumen</YellowBtn>}
+          {tab === 'files' && (
+            <>
+              <select value={format} onChange={(e) => setFormat(e.target.value)} aria-label="Filter jenis" className={`${inputCls} md:w-48`}>
+                <option value="all">Semua jenis</option>
+                {CONTENT_FORMATS.map((f) => <option key={f} value={f}>{FORMAT_LABEL[f]}</option>)}
+              </select>
+              <YellowBtn onClick={() => setEditing('new')}><Plus className="h-4 w-4" /> Tambah Materi</YellowBtn>
+            </>
+          )}
         </div>
       )}
 
@@ -623,20 +636,17 @@ export function MaterialsPage() {
         <Panel className="divide-y divide-ew-line">
           {fileRows.map((m) => (
             <div key={m.id} className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-              <div>
+              <div className="min-w-0">
                 <p className="text-lg font-semibold text-ew-ink">{m.title}</p>
                 <div className="mt-1.5 flex flex-wrap gap-1.5">
-                  <Tag tone="gray">{productById(m.product).short} · {m.category}</Tag>
-                  <Tag>{m.format}</Tag>
-                  <Tag tone="yellow">{m.language}</Tag>
+                  <Tag tone="gray">{productById(m.product).short} · {sectionLabel(m.product, m.section)}</Tag>
+                  <Tag>{FORMAT_LABEL[m.format]}</Tag>
                   <FileStatus row={m} />
                 </div>
+                {m.url && <p className="mt-1.5 truncate text-sm text-ew-muted">{m.url}</p>}
               </div>
               <div className="flex shrink-0">
-                {m.url && m.format !== 'Video' && m.format !== 'Link' && (
-                  <a href={m.url} target="_blank" rel="noopener noreferrer" aria-label={`Download ${m.title}`} className="rounded-lg p-2 text-ew-muted hover:bg-ew-bg hover:text-ew-ink"><Download className="h-4 w-4" /></a>
-                )}
-                <IconBtn label={`Lihat ${m.title}`} onClick={() => (m.url ? window.open(m.url, '_blank', 'noopener') : showToast('Belum ada file atau link'))}><Eye className="h-4 w-4" /></IconBtn>
+                <IconBtn label={`Lihat ${m.title}`} onClick={() => (m.url ? window.open(resolveUrl(m.url), '_blank', 'noopener') : showToast('Belum ada link'))}><Eye className="h-4 w-4" /></IconBtn>
                 <IconBtn label={`Edit ${m.title}`} onClick={() => setEditing(m)}><Pencil className="h-4 w-4" /></IconBtn>
                 <IconBtn danger label={`Hapus ${m.title}`} onClick={() => setDeleting(m)}><Trash2 className="h-4 w-4" /></IconBtn>
               </div>
@@ -653,7 +663,7 @@ export function MaterialsPage() {
               <div>
                 <p className="text-lg font-semibold text-ew-ink">{m.title}</p>
                 <div className="mt-1.5 flex flex-wrap gap-1.5">
-                  <Tag tone="gray">{productById(m.productId).short}{m.sectionId && ` · ${PRODUCT_SECTIONS[m.productId].find((s) => s.id === m.sectionId).title}`}</Tag>
+                  <Tag tone="gray">{productById(m.productId).short}{m.sectionId && ` · ${sectionLabel(m.productId, m.sectionId)}`}</Tag>
                   <Tag>{m.minutes} menit baca</Tag>
                 </div>
               </div>
@@ -679,22 +689,19 @@ export function MaterialsPage() {
 
       {tab === 'categories' && (
         <div className="grid gap-5 lg:grid-cols-3">
-          {APP_PRODUCTS.map((p) => {
-            const sections = p.id === 'career' ? DOC_CATEGORIES.map((c) => c.label) : PRODUCT_SECTIONS[p.id].map((s) => s.title);
-            return (
-              <Panel key={p.id} className="p-5">
-                <p className="font-bold text-ew-ink">{p.emoji} {p.short}</p>
-                <ul className="mt-3 space-y-2">
-                  {sections.map((s) => (
-                    <li key={s} className="flex items-center justify-between rounded-xl bg-ew-bg px-3.5 py-2.5 text-[15px] text-ew-ink">
-                      {s}
-                      <span className="text-xs text-ew-muted">{materials.filter((m) => m.product === p.id && m.category === s).length || ''}</span>
-                    </li>
-                  ))}
-                </ul>
-              </Panel>
-            );
-          })}
+          {APP_PRODUCTS.map((p) => (
+            <Panel key={p.id} className="p-5">
+              <p className="font-bold text-ew-ink">{p.emoji} {p.short}</p>
+              <ul className="mt-3 space-y-2">
+                {sectionOptions(p.id).map((s) => (
+                  <li key={s.id} className="flex items-center justify-between rounded-xl bg-ew-bg px-3.5 py-2.5 text-[15px] text-ew-ink">
+                    {s.label}
+                    <span className="text-xs text-ew-muted">{content.filter((m) => m.product === p.id && m.section === s.id).length || ''}</span>
+                  </li>
+                ))}
+              </ul>
+            </Panel>
+          ))}
         </div>
       )}
 
@@ -703,13 +710,8 @@ export function MaterialsPage() {
           initial={editing === 'new' ? null : editing}
           onClose={() => setEditing(null)}
           onSave={(form) => {
-            if (editing === 'new') {
-              setMaterials((list) => [{ ...form, id: `m${Date.now()}` }, ...list]);
-              showToast('Materi ditambahkan');
-            } else {
-              setMaterials((list) => list.map((m) => (m.id === editing.id ? { ...form, id: m.id } : m)));
-              showToast('Perubahan disimpan');
-            }
+            saveItem(form);
+            showToast(editing === 'new' ? 'Materi ditambahkan' : 'Perubahan disimpan');
             setEditing(null);
           }}
         />
@@ -718,7 +720,7 @@ export function MaterialsPage() {
         <ConfirmModal
           text={`"${deleting.title}" bakal dihapus dan nggak muncul lagi di dashboard member.`}
           onCancel={() => setDeleting(null)}
-          onConfirm={() => { setMaterials((list) => list.filter((m) => m.id !== deleting.id)); showToast('Materi dihapus'); setDeleting(null); }}
+          onConfirm={() => { removeItem(deleting); showToast('Materi dihapus'); setDeleting(null); }}
         />
       )}
     </>

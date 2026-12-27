@@ -7,9 +7,9 @@ import {
   ChevronDown,
   FileText,
   GraduationCap,
+  HandCoins,
   Instagram,
   KeyRound,
-  LogIn,
   Mail,
   Menu,
   MessageSquareText,
@@ -149,6 +149,7 @@ function Hero() {
     [Calculator, 'Accounting'],
     [Briefcase, 'Career'],
     [Video, 'Kelas Interaktif (soon)'],
+    [HandCoins, 'Affiliate'],
   ];
   return (
     <section
@@ -512,12 +513,12 @@ function FeaturesSection() {
               </article>
               <article className="rounded-[28px] border border-ew-line bg-white p-8 sm:p-9">
                 <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-ew-yellow text-ew-ink">
-                  <KeyRound className="h-6 w-6" />
+                  <HandCoins className="h-6 w-6" />
                 </span>
-                <h3 className="mt-7 text-2xl font-extrabold text-ew-ink">Login Sekali Klik</h3>
+                <h3 className="mt-7 text-2xl font-extrabold text-ew-ink">Affiliate</h3>
                 <p className="mt-2 text-ew-muted">
-                  Nggak perlu inget password. Masuk pakai akun Google yang sama dengan Gmail saat
-                  checkout, semua produkmu langsung muncul.
+                  Bagiin link khusus kamu. Tiap ada yang beli lewat link itu, kamu dapet komisi.
+                  Link referral dan saldo komisi bisa dipantau dari aplikasi.
                 </p>
               </article>
             </div>
@@ -546,7 +547,7 @@ function PreviewSection() {
     { icon: Play, label: 'Video materi', pos: 'left-4 bottom-[8%]' },
     { icon: FileText, label: 'Template siap pakai', pos: 'right-0 top-[8%]' },
     { icon: Briefcase, label: 'Job Tracker & interview', pos: '-right-4 top-[45%]' },
-    { icon: LogIn, label: 'Login pakai Google', pos: 'right-4 bottom-[8%]' },
+    { icon: HandCoins, label: 'Komisi affiliate', pos: 'right-4 bottom-[8%]' },
   ];
   return (
     <section
@@ -670,6 +671,7 @@ const FAQS = [
   ['Aku pemula banget, bisa ikut kelas Excel?', 'Bisa banget. Modulnya mulai dari kenalan sama sel dan kolom, pelan-pelan sampai Pivot Table.'],
   ['Apakah bisa diakses melalui HP?', 'Bisa. Tampilan aplikasinya menyesuaikan layar HP, tablet, maupun laptop.'],
   ['Gimana cara daftar akunnya?', 'Akun nggak perlu didaftarin manual. Beli minimal satu produk pakai Gmail, akunmu otomatis aktif, lalu login pakai tombol Login with Google.'],
+  ['Bisa dapet uang dari Eduwikan?', 'Bisa lewat program Affiliate. Daftar dari menu Affiliate di dashboard member, bagiin link referralmu, dan dapetin komisi dari tiap pembelian lewat link itu.'],
   ['Login pakai apa? Perlu password?', 'Nggak perlu password. Login cukup pakai akun Google dengan Gmail yang sama seperti saat checkout.'],
 ];
 
@@ -775,6 +777,11 @@ function Footer({ onOpenLogin }) {
             <li className="pt-1">
               <button type="button" onClick={onOpenLogin} className="flex items-center gap-2.5 hover:text-ew-yellow">
                 <UserRound className="h-4 w-4" />Login Member
+              </button>
+            </li>
+            <li>
+              <button type="button" onClick={onOpenLogin} className="flex items-center gap-2.5 hover:text-ew-yellow">
+                <HandCoins className="h-4 w-4" />Jadi Affiliate
               </button>
             </li>
           </ul>

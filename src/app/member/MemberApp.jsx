@@ -13,6 +13,7 @@ import {
 } from '../../data/appData';
 import { CheckoutReminderModal } from '../../components/CheckoutReminderModal';
 import { Toast, usePersistentState, useToast } from '../shared';
+import { ownedProductsFor, useContent, useUsers } from '../contentStore';
 import { MemberContext } from './memberStore';
 import { MemberSidebar } from './MemberSidebar';
 import { BerandaPage, KelasInteraktifPage, ProdukPage } from './HomePages';
@@ -32,6 +33,7 @@ import {
   TrackerPage,
 } from './CareerPages';
 import { AccountPage, Avatar } from './AccountPage';
+import { AffiliatePage } from './AffiliatePage';
 import { LockedBanner, LockedPanel } from './ui';
 
 const INITIAL_PROGRESS = {
@@ -72,6 +74,7 @@ function resolve(segments, search) {
   if (a === 'interview') return { page: <InterviewPage />, active: '/dashboard/interview', career: true };
   if (a === 'tracker') return { page: <TrackerPage />, active: '/dashboard/tracker', career: true };
   if (a === 'checklist') return { page: <ChecklistPage />, active: '/dashboard/checklist', career: true };
+  if (a === 'affiliate') return { page: <AffiliatePage />, active: '/dashboard/affiliate' };
   if (a === 'account') return { page: <AccountPage />, active: '/dashboard/account' };
   return { page: <NotFound />, active: '' };
 }
@@ -83,6 +86,8 @@ export function MemberApp({ path, search, onLogout }) {
   const [checkoutProduct, setCheckoutProduct] = useState(null);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [toast, showToast] = useToast();
+  const [users] = useUsers();
+  const { content } = useContent();
 
   const member = useMemo(() => {
     const parts = memberData.name.trim().split(/\s+/);
@@ -92,11 +97,13 @@ export function MemberApp({ path, search, onLogout }) {
       initials: (parts[0][0] + (parts[1]?.[0] || '')).toUpperCase(),
     };
   }, [memberData]);
-  const owned = member.ownedProductIds;
+  // Access comes from the admin panel's user list (Pengguna), matched by Gmail.
+  const owned = ownedProductsFor(users, member.email);
 
   const ctx = {
     member,
     owned,
+    content,
     progress,
     setProgress,
     applications,

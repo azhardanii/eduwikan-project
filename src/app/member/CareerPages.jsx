@@ -21,7 +21,6 @@ import {
 import { linkProps } from '../../router';
 import {
   APPLICATION_STATUSES,
-  CAREER_DOCUMENTS,
   CAREER_GUIDE_IDS,
   CHECKLIST_GROUPS,
   DOC_CATEGORIES,
@@ -68,9 +67,10 @@ function checklistItems() {
 /* ------------------------------------------------------------------ */
 
 export function CareerSummaryPage() {
-  const { member, progress, applications } = useMember();
+  const { member, progress, applications, content } = useMember();
+  const careerDocs = content.filter((r) => r.product === 'career');
   const guidesDone = CAREER_GUIDE_IDS.filter((id) => progress.completedModules.includes(id)).length;
-  const totalMateri = CAREER_GUIDE_IDS.length + CAREER_DOCUMENTS.length + INTERVIEW_QUESTIONS.length;
+  const totalMateri = CAREER_GUIDE_IDS.length + careerDocs.length + INTERVIEW_QUESTIONS.length;
   const doneMateri = guidesDone + progress.usedDocs.length + progress.learnedQuestions.length;
   const allChecklist = checklistItems();
   const checkedCount = allChecklist.filter((i) => progress.checked.includes(i.id)).length;
@@ -226,14 +226,15 @@ function FilterPills({ options, value, onChange }) {
 }
 
 export function DocumentsPage({ category }) {
-  const { progress, setProgress, navigate } = useMember();
+  const { progress, setProgress, navigate, content } = useMember();
   const active = DOC_CATEGORIES.find((c) => c.id === category);
-  const docs = active ? CAREER_DOCUMENTS.filter((d) => d.category === active.id) : CAREER_DOCUMENTS;
+  const all = content.filter((r) => r.product === 'career');
+  const docs = active ? all.filter((d) => d.section === active.id) : all;
   return (
     <>
       <PageTitle
         title={active ? active.label : 'My Career Documents'}
-        subtitle={active ? active.description : 'Semua template lamaran kerja, tinggal download dan edit sesuai datamu.'}
+        subtitle={active ? active.description : 'Semua template lamaran kerja. Buat salinan ke Google Drive kamu, lalu edit sesuai datamu.'}
       />
       <FilterPills
         options={[{ id: 'all', label: 'Semua' }, ...DOC_CATEGORIES]}

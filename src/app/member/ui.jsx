@@ -3,8 +3,10 @@ import {
   ArrowLeft,
   ArrowRight,
   CheckCircle2,
+  Copy,
   Download,
   ExternalLink,
+  Eye,
   FileSpreadsheet,
   FileText,
   Link2,
@@ -16,6 +18,8 @@ import {
 } from 'lucide-react';
 import { linkProps } from '../../router';
 import { formatRupiah } from '../../data/appData';
+import { FORMAT_LABEL } from '../../data/productContent';
+import { downloadUrl, googleCopyUrl, resolveUrl } from '../contentStore';
 import { Tag } from '../shared';
 import { useMember } from './memberStore';
 
@@ -107,15 +111,15 @@ export function LockedPanel({ product }) {
 /* ------------------------------------------------------------------ */
 
 const FORMAT_ICON = {
-  XLSX: [FileSpreadsheet, 'text-emerald-600 bg-emerald-50'],
-  DOCX: [FileText, 'text-sky-600 bg-sky-50'],
+  Sheet: [FileSpreadsheet, 'text-emerald-600 bg-emerald-50'],
+  Doc: [FileText, 'text-sky-600 bg-sky-50'],
   PDF: [FileText, 'text-rose-600 bg-rose-50'],
-  PPTX: [Presentation, 'text-orange-600 bg-orange-50'],
+  Slide: [Presentation, 'text-orange-600 bg-orange-50'],
   Link: [Link2, 'text-ew-ink bg-ew-navy-soft'],
 };
 
 function FilePreview({ format }) {
-  const [Icon, tone] = FORMAT_ICON[format] || FORMAT_ICON.DOCX;
+  const [Icon, tone] = FORMAT_ICON[format] || FORMAT_ICON.Doc;
   return (
     <div className="flex h-[200px] items-center justify-center bg-ew-bg">
       <div className="w-[64%] rounded-xl bg-white p-4 shadow-sm">
@@ -131,9 +135,33 @@ function FilePreview({ format }) {
   );
 }
 
-/** File / link card with Download + Open Template, used by templates & career documents. */
+const primaryBtn = 'flex items-center justify-center gap-2 rounded-xl bg-ew-navy py-2.5 font-semibold text-white hover:bg-ew-navy-deep';
+const secondaryBtn = 'flex items-center justify-center gap-2 rounded-xl border border-ew-line py-2.5 font-semibold text-ew-ink hover:bg-ew-bg';
+
+/** Buttons per format: PDF = lihat + download, Google file = buat salinan (link diubah ke /copy), Link = buka. */
+function ResourceActions({ item, onOpen }) {
+  const ext = { target: '_blank', rel: 'noopener noreferrer', onClick: onOpen };
+  if (item.format === 'PDF') {
+    return (
+      <div className="mt-5 grid grid-cols-2 gap-2">
+        <a href={resolveUrl(item.url)} {...ext} className={primaryBtn}><Eye className="h-4 w-4" /> Lihat PDF</a>
+        <a href={downloadUrl(item.url)} download {...ext} className={secondaryBtn}><Download className="h-4 w-4" /> Download</a>
+      </div>
+    );
+  }
+  if (['Sheet', 'Doc', 'Slide'].includes(item.format)) {
+    return (
+      <>
+        <a href={googleCopyUrl(item.url)} {...ext} className={`mt-5 ${primaryBtn}`}><Copy className="h-4 w-4" /> Buat Salinan</a>
+        <p className="mt-2 text-center text-xs text-ew-muted">Salinan masuk ke Google Drive kamu dan bebas kamu edit.</p>
+      </>
+    );
+  }
+  return <a href={item.url} {...ext} className={`mt-5 ${primaryBtn}`}><ExternalLink className="h-4 w-4" /> Buka Link</a>;
+}
+
+/** Card for a PDF, Google Sheets/Docs/Slides template, or link. */
 export function ResourceCard({ item, used, onToggleUsed, showUsedBadge = false }) {
-  const isLink = item.format === 'Link';
   return (
     <Card className="relative flex flex-col overflow-hidden">
       {showUsedBadge && used && (
@@ -144,30 +172,14 @@ export function ResourceCard({ item, used, onToggleUsed, showUsedBadge = false }
       <FilePreview format={item.format} />
       <div className="flex flex-1 flex-col p-5">
         <div className="flex flex-wrap gap-2">
-          <Tag>{item.format}</Tag>
+          <Tag>{FORMAT_LABEL[item.format] || item.format}</Tag>
           <Tag tone="yellow">{item.language}</Tag>
         </div>
         <h3 className="mt-3 text-lg font-bold text-ew-ink">{item.title}</h3>
         <p className="mt-1.5 flex-1 text-[15px] leading-relaxed text-ew-muted">{item.description}</p>
         {item.url ? (
           <>
-            {isLink ? (
-              <a href={item.url} target="_blank" rel="noopener noreferrer" onClick={() => !used && onToggleUsed()}
-                className="mt-5 flex items-center justify-center gap-2 rounded-xl bg-ew-navy py-2.5 font-semibold text-white hover:bg-ew-navy-deep">
-                <ExternalLink className="h-4 w-4" /> Buka Link
-              </a>
-            ) : (
-              <div className="mt-5 grid grid-cols-2 gap-2">
-                <a href={item.url} target="_blank" rel="noopener noreferrer" onClick={() => !used && onToggleUsed()}
-                  className="flex items-center justify-center gap-2 rounded-xl bg-ew-navy py-2.5 font-semibold text-white hover:bg-ew-navy-deep">
-                  <Download className="h-4 w-4" /> Download
-                </a>
-                <a href={item.url} target="_blank" rel="noopener noreferrer" onClick={() => !used && onToggleUsed()}
-                  className="flex items-center justify-center gap-2 rounded-xl border border-ew-line py-2.5 font-semibold text-ew-ink hover:bg-ew-bg">
-                  <ExternalLink className="h-4 w-4" /> Open Template
-                </a>
-              </div>
-            )}
+            <ResourceActions item={item} onOpen={() => !used && onToggleUsed()} />
             <button type="button" onClick={onToggleUsed} className="mt-3 text-sm font-medium text-ew-muted hover:text-ew-ink">
               {used ? 'Tandai belum dipakai' : 'Tandai sudah dipakai'}
             </button>
@@ -207,13 +219,13 @@ export function VideoCard({ video, watched, onPlay, onToggleWatched }) {
   );
 }
 
-/** Turns a YouTube / Google Drive / MP4 link into something playable inline. */
+/** Turns a YouTube (unlisted is fine) / Google Drive / MP4 link into something playable inline. */
 function toEmbed(url) {
   const yt = url.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/))([\w-]{11})/);
-  if (yt) return { kind: 'iframe', src: `https://www.youtube.com/embed/${yt[1]}?autoplay=1` };
+  if (yt) return { kind: 'iframe', src: `https://www.youtube.com/embed/${yt[1]}?autoplay=1&rel=0&modestbranding=1` };
   const drive = url.match(/drive\.google\.com\/file\/d\/([\w-]+)/);
   if (drive) return { kind: 'iframe', src: `https://drive.google.com/file/d/${drive[1]}/preview` };
-  return { kind: 'video', src: url };
+  return { kind: 'video', src: resolveUrl(url) };
 }
 
 export function VideoModal({ video, onClose }) {

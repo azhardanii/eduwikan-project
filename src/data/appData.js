@@ -2,12 +2,6 @@
 // Shapes mirror what the real backend should return, so swapping to live data
 // only means replacing these constants with API calls.
 
-const DRIVE = {
-  excel: 'https://drive.google.com/drive/folders/eduwikan-excel-dari-0',
-  accounting: 'https://drive.google.com/drive/folders/eduwikan-template-keuangan',
-  career: 'https://drive.google.com/drive/folders/eduwikan-cv-karier',
-};
-
 export const ADMIN_WHATSAPP = '6285182402358';
 export const WHATSAPP_DISPLAY = '0851-8240-2358';
 export const CONTACT_EMAIL = 'halo@eduwikan.id';
@@ -109,98 +103,26 @@ export const DEMO_MEMBER = {
 /* ------------------------------------------------------------------ */
 /* Product sections (Excel & Accounting)                               */
 /* ------------------------------------------------------------------ */
-// type: modules | videos | files | links
+// type: modules (bacaan) | videos | files | links
+// Isi video/file/link tiap bagian ada di src/data/productContent.js.
 
 export const PRODUCT_SECTIONS = {
   excel: [
-    {
-      id: 'excel-modul',
-      type: 'modules',
-      icon: 'book',
-      title: 'Modul Excel',
-      description: 'Belajar Excel pelan-pelan, dari kenalan sama sel sampai Pivot Table.',
-      items: ['excel-1', 'excel-2', 'excel-3', 'excel-4', 'excel-5'],
-    },
-    {
-      id: 'excel-admin',
-      type: 'modules',
-      icon: 'briefcase',
-      title: 'Modul Admin',
-      description: 'Praktik kerjaan admin kantor pakai Excel: absensi, stok, laporan.',
-      items: ['admin-1'],
-    },
-    {
-      id: 'excel-video-rumus',
-      type: 'videos',
-      icon: 'play',
-      title: 'Video Excel Rumus dari 0',
-      description: 'Nonton dan praktik rumus Excel dari yang paling dasar.',
-      items: [
-        { id: 'v-rumus-1', title: 'Video 1: Kenalan Sama Excel & Rumus Pertama', description: 'Mulai dari nol: sel, kolom, baris, dan rumus penjumlahan.', language: 'Indonesia', url: '' },
-        { id: 'v-rumus-2', title: 'Video 2: SUM, AVERAGE, COUNT', description: 'Rumus hitung paling kepake di kerjaan sehari-hari.', language: 'Indonesia', url: '' },
-        { id: 'v-rumus-3', title: 'Video 3: IF dan Logika Sederhana', description: 'Bikin Excel bisa ngambil keputusan sendiri.', language: 'Indonesia', url: '' },
-        { id: 'v-rumus-4', title: 'Video 4: VLOOKUP & XLOOKUP', description: 'Ambil data dari tabel lain tanpa nyari manual.', language: 'Indonesia', url: '' },
-      ],
-    },
-    {
-      id: 'excel-video-tes',
-      type: 'videos',
-      icon: 'play',
-      title: 'Video Excel Tes Admin',
-      description: 'Pembahasan soal tes Excel yang sering keluar pas rekrutmen admin.',
-      items: [
-        { id: 'v-tes-1', title: 'Pembahasan Soal Tes Excel Admin Part 1', description: 'Soal filter, sort, dan rumus dasar yang sering muncul.', language: 'Indonesia', url: '' },
-        { id: 'v-tes-2', title: 'Pembahasan Soal Tes Excel Admin Part 2', description: 'Soal VLOOKUP, IF bertingkat, dan Pivot Table.', language: 'Indonesia', url: '' },
-      ],
-    },
-    {
-      id: 'excel-file',
-      type: 'files',
-      icon: 'file',
-      title: 'Template Admin',
-      description: 'Template kerja admin yang tinggal dipakai.',
-      items: [
-        { id: 'f-latihan', title: 'File Latihan Modul 1-6', description: 'Satu file berisi sheet latihan buat tiap modul. Kerjain sambil baca modulnya ya.', format: 'XLSX', language: 'Indonesia', url: DRIVE.excel },
-        { id: 'f-absensi', title: 'Template Rekap Absensi Karyawan', description: 'Rekap hadir, izin, sakit, dan cuti per bulan, totalnya otomatis.', format: 'XLSX', language: 'Indonesia', url: DRIVE.excel },
-        { id: 'f-stok', title: 'Template Data Stok Barang', description: 'Catat barang masuk dan keluar, sisa stok langsung kehitung.', format: 'XLSX', language: 'Indonesia', url: '' },
-        { id: 'f-shortcut', title: 'Cheat Sheet Shortcut Excel', description: 'Kumpulan shortcut paling kepake buat kerja admin.', format: 'PDF', language: 'Indonesia', url: DRIVE.excel },
-      ],
-    },
-    {
-      id: 'excel-sertifikat',
-      type: 'links',
-      icon: 'award',
-      title: 'Ikuti Sertifikat Tes Excel',
-      description: 'Uji kemampuan Excel kamu dan dapetin sertifikatnya.',
-      items: [
-        { id: 'l-sertifikat', title: 'Daftar Tes Sertifikat Excel', description: 'Klik buat mulai tes. Lulus = dapet sertifikat buat CV kamu.', format: 'Link', language: 'Indonesia', url: 'https://forms.gle/eduwikan-tes-excel' },
-      ],
-    },
+    { id: 'excel-modul', type: 'modules', icon: 'book', title: 'Modul Excel', description: 'Belajar Excel pelan-pelan, dari kenalan sama sel sampai Pivot Table.', items: ['excel-1', 'excel-2', 'excel-3', 'excel-4', 'excel-5'] },
+    { id: 'excel-admin', type: 'modules', icon: 'briefcase', title: 'Modul Admin', description: 'Praktik kerjaan admin kantor pakai Excel: absensi, stok, laporan.', items: ['admin-1'] },
+    { id: 'excel-video-rumus', type: 'videos', icon: 'play', title: 'Video Excel Rumus dari 0', description: 'Nonton dan praktik rumus Excel dari yang paling dasar.' },
+    { id: 'excel-video-tes', type: 'videos', icon: 'play', title: 'Video Excel Tes Admin', description: 'Pembahasan soal tes Excel yang sering keluar pas rekrutmen admin.' },
+    { id: 'excel-file', type: 'files', icon: 'file', title: 'Template Admin', description: 'Template kerja admin yang tinggal dipakai.' },
+    { id: 'excel-sertifikat', type: 'links', icon: 'award', title: 'Ikuti Sertifikat Tes Excel', description: 'Uji kemampuan Excel kamu dan dapetin sertifikatnya.' },
   ],
   accounting: [
     { id: 'akuntansi-jasa', type: 'modules', icon: 'book', title: 'Modul Akuntansi Jasa', description: 'Siklus akuntansi perusahaan jasa dari jurnal sampai laporan.', items: ['akt-jasa-1'] },
     { id: 'akuntansi-dagang', type: 'modules', icon: 'book', title: 'Modul Akuntansi Dagang', description: 'Pembelian, penjualan, persediaan, dan HPP perusahaan dagang.', items: ['akt-dagang-1'] },
     { id: 'akuntansi-manufaktur', type: 'modules', icon: 'book', title: 'Modul Akuntansi Manufaktur', description: 'Biaya bahan baku, tenaga kerja, overhead, dan harga pokok produksi.', items: ['akt-manufaktur-1'] },
-    {
-      id: 'latihan-jasa', type: 'files', icon: 'clipboard', title: 'Analisis Latihan Jurnal Akuntansi Jasa', description: 'Soal latihan jurnal perusahaan jasa lengkap dengan pembahasannya.',
-      items: [{ id: 'f-soal-jasa', title: 'Soal & Pembahasan Jurnal Perusahaan Jasa', description: 'Latihan jurnal umum sampai neraca saldo.', format: 'XLSX', language: 'Indonesia', url: '' }],
-    },
-    {
-      id: 'latihan-dagang', type: 'files', icon: 'clipboard', title: 'Analisis Latihan Akuntansi Dagang', description: 'Soal latihan akuntansi dagang lengkap dengan pembahasannya.',
-      items: [{ id: 'f-soal-dagang', title: 'Soal & Pembahasan Akuntansi Dagang', description: 'Latihan jurnal khusus dan HPP.', format: 'XLSX', language: 'Indonesia', url: DRIVE.accounting }],
-    },
-    {
-      id: 'latihan-manufaktur', type: 'files', icon: 'clipboard', title: 'Analisis Latihan Akuntansi Manufaktur', description: 'Soal latihan akuntansi manufaktur lengkap dengan pembahasannya.',
-      items: [{ id: 'f-soal-manufaktur', title: 'Soal & Pembahasan Akuntansi Manufaktur', description: 'Latihan harga pokok produksi.', format: 'XLSX', language: 'Indonesia', url: DRIVE.accounting }],
-    },
-    {
-      id: 'template-laporan', type: 'files', icon: 'file', title: 'Template Laporan Keuangan & UMKM', description: 'Template jurnal sampai laporan keuangan yang udah otomatis.',
-      items: [
-        { id: 'f-jurnal', title: 'Template Jurnal Umum Otomatis', description: 'Isi transaksi, buku besar dan neraca saldo jadi sendiri.', format: 'XLSX', language: 'Indonesia', url: '' },
-        { id: 'f-labarugi', title: 'Template Laporan Laba Rugi', description: 'Laporan laba rugi bulanan buat UMKM.', format: 'XLSX', language: 'Indonesia', url: '' },
-        { id: 'f-aruskas', title: 'Template Arus Kas UMKM', description: 'Pantau kas masuk dan keluar usaha.', format: 'XLSX', language: 'Indonesia', url: DRIVE.accounting },
-      ],
-    },
+    { id: 'latihan-jasa', type: 'files', icon: 'clipboard', title: 'Analisis Latihan Jurnal Akuntansi Jasa', description: 'Soal latihan jurnal perusahaan jasa lengkap dengan pembahasannya.' },
+    { id: 'latihan-dagang', type: 'files', icon: 'clipboard', title: 'Analisis Latihan Akuntansi Dagang', description: 'Soal latihan akuntansi dagang lengkap dengan pembahasannya.' },
+    { id: 'latihan-manufaktur', type: 'files', icon: 'clipboard', title: 'Analisis Latihan Akuntansi Manufaktur', description: 'Soal latihan akuntansi manufaktur lengkap dengan pembahasannya.' },
+    { id: 'template-laporan', type: 'files', icon: 'file', title: 'Template Laporan Keuangan & UMKM', description: 'Template jurnal sampai laporan keuangan yang udah otomatis.' },
   ],
 };
 
@@ -362,19 +284,7 @@ export const DOC_CATEGORIES = [
   { id: 'tools', label: 'Career Tools', description: 'Tracker, checklist, dan to-do list persiapan kerja.' },
 ];
 
-export const CAREER_DOCUMENTS = [
-  { id: 'cv-id', category: 'cv-ats', title: 'CV ATS Bahasa Indonesia', description: 'Template CV satu halaman dengan struktur yang mudah dibaca sistem ATS dan rekruter.', format: 'DOCX', language: 'Indonesia', url: DRIVE.career },
-  { id: 'tracker-sheet', category: 'tools', title: 'Job Application Tracker (Spreadsheet)', description: 'Versi spreadsheet untuk mencatat lamaran kerja secara offline.', format: 'XLSX', language: 'Indonesia', url: DRIVE.career },
-  { id: 'cl-id', category: 'cover-letter', title: 'Cover Letter Bahasa Indonesia', description: 'Cover letter singkat dan meyakinkan untuk melengkapi CV.', format: 'DOCX', language: 'Indonesia', url: '' },
-  { id: 'portfolio-pptx', category: 'portfolio', title: 'Template Portfolio PPTX', description: 'Template presentasi portfolio yang bisa diedit di PowerPoint atau Google Slides.', format: 'PPTX', language: 'ID + EN', url: DRIVE.career },
-  { id: 'email-body', category: 'email', title: 'Body Email Lamaran Kerja (2 Bahasa)', description: 'Contoh isi email lamaran kerja yang sopan dan profesional, Indonesia dan Inggris.', format: 'DOCX', language: 'ID + EN', url: DRIVE.career },
-  { id: 'cv-en', category: 'cv-ats', title: 'CV ATS Bahasa Inggris', description: 'ATS-friendly resume template for applying to multinational companies.', format: 'DOCX', language: 'English', url: DRIVE.career },
-  { id: 'cl-en', category: 'cover-letter', title: 'Cover Letter Bahasa Inggris', description: 'Professional cover letter template in English.', format: 'DOCX', language: 'English', url: '' },
-  { id: 'todo', category: 'tools', title: 'To Do List Keterima Kerja', description: 'Daftar langkah yang perlu dilakukan dari persiapan hingga diterima kerja.', format: 'PDF', language: 'Indonesia', url: DRIVE.career },
-  { id: 'surat-formal', category: 'cover-letter', title: 'Surat Lamaran Kerja Formal', description: 'Format surat lamaran kerja resmi untuk instansi dan perusahaan.', format: 'DOCX', language: 'Indonesia', url: '' },
-  { id: 'cv-magang', category: 'cv-ats', title: 'CV ATS Magang', description: 'Template CV untuk mahasiswa yang melamar program magang atau internship.', format: 'DOCX', language: 'Indonesia', url: DRIVE.career },
-  { id: 'company-research', category: 'tools', title: 'Company Research Checklist', description: 'Checklist riset perusahaan sebelum melamar dan sebelum interview.', format: 'PDF', language: 'Indonesia', url: DRIVE.career },
-];
+// Dokumen karier ada di src/data/productContent.js (product: 'career').
 
 export const INITIAL_USED_DOCS = ['tracker-sheet', 'cl-id', 'portfolio-pptx', 'email-body', 'cv-en', 'todo', 'cv-magang', 'company-research'];
 
@@ -576,3 +486,25 @@ export const ACTIVITY_TYPES = [
   { id: 'data', label: 'Perubahan data' },
   { id: 'admin', label: 'Aksi admin' },
 ];
+
+/* ------------------------------------------------------------------ */
+/* Affiliate (Mayar partner program)                                   */
+/* ------------------------------------------------------------------ */
+
+export const MAYAR_AFFILIATE_INVITE_URL = 'https://web.mayar.id/sign-in/referral/UYJ3Jne';
+export const MAYAR_DASHBOARD_URL = 'https://web.mayar.id';
+
+export const SAMPLE_AFFILIATES = [
+  { id: 'aff-budi', name: 'Budi Sentosa Jaya', email: 'budi.sj@gmail.com', whatsapp: '081234567890', referralCode: 'BUDISJ', status: 'approved' },
+  { id: 'aff-sinta', name: 'Sinta Maharani', email: 'sinta.maharani@gmail.com', whatsapp: '081398765432', referralCode: 'SINTAM', status: 'approved' },
+];
+
+export const RESERVED_REFERRAL_CODES = ['EDUWIKAN', 'ADMIN', 'PROMO'];
+
+/** "Budi Sentosa Jaya" -> "BUDISJ" */
+export function generateReferralCode(fullName) {
+  const words = (fullName || '').trim().toUpperCase().replace(/[^A-Z\s]/g, '').split(/\s+/).filter(Boolean);
+  if (words.length === 0) return 'EDUWIKAN';
+  if (words.length === 1) return words[0].slice(0, 8);
+  return `${words[0].slice(0, 5)}${words.slice(1).map((w) => w[0]).join('')}`.slice(0, 10);
+}

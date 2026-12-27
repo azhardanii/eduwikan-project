@@ -3,6 +3,7 @@ import {
   Activity,
   ArrowLeft,
   FolderOpen,
+  HandCoins,
   LayoutGrid,
   LogOut,
   Menu,
@@ -12,9 +13,11 @@ import {
   X,
 } from 'lucide-react';
 import { linkProps, navigate } from '../../router';
-import { ADMIN_USERS, APP_PRODUCTS } from '../../data/appData';
+import { APP_PRODUCTS } from '../../data/appData';
+import { useContent, useUsers } from '../contentStore';
 import { BrandLogo, Toast, usePersistentState, useToast } from '../shared';
 import { AdminContext } from './adminStore';
+import { AffiliateAdminPage } from './AffiliateAdminPage';
 import {
   ActivityPage,
   MaterialsPage,
@@ -22,7 +25,6 @@ import {
   PaymentsPage,
   ProductsPage,
   UsersPage,
-  buildMaterialRows,
 } from './AdminPages';
 
 const NAV = [
@@ -30,14 +32,15 @@ const NAV = [
   { to: '/admin/users', label: 'Pengguna', icon: Users, page: UsersPage },
   { to: '/admin/products', label: 'Produk & Harga', icon: Package, page: ProductsPage },
   { to: '/admin/orders', label: 'Pembayaran', icon: Receipt, page: PaymentsPage },
+  { to: '/admin/affiliates', label: 'Affiliate', icon: HandCoins, page: AffiliateAdminPage },
   { to: '/admin/materials', label: 'Materi & File', icon: FolderOpen, page: MaterialsPage },
   { to: '/admin/activity', label: 'Aktivitas', icon: Activity, page: ActivityPage },
 ];
 
 export function AdminApp({ path, onLogout }) {
-  const [users, setUsers] = usePersistentState('admin-users', ADMIN_USERS);
+  const [users, setUsers] = useUsers();
   const [products, setProducts] = usePersistentState('admin-products', APP_PRODUCTS);
-  const [materials, setMaterials] = usePersistentState('admin-materials', buildMaterialRows());
+  const contentStore = useContent();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [toast, showToast] = useToast();
 
@@ -84,7 +87,7 @@ export function AdminApp({ path, onLogout }) {
   );
 
   return (
-    <AdminContext.Provider value={{ users, setUsers, products, setProducts, materials, setMaterials, showToast, navigate }}>
+    <AdminContext.Provider value={{ users, setUsers, products, setProducts, ...contentStore, showToast, navigate }}>
       <div className="flex min-h-screen bg-ew-bg font-sans text-ew-ink">
         <aside className="sticky top-0 hidden h-screen w-60 shrink-0 lg:block">{sidebar}</aside>
         {mobileOpen && (

@@ -4,6 +4,7 @@ import {
   Calculator,
   CircleHelp,
   FileText,
+  HandCoins,
   LayoutDashboard,
   LayoutGrid,
   ListChecks,
@@ -61,7 +62,10 @@ export const MEMBER_NAV = [
   },
   {
     title: 'Akun',
-    items: [{ to: '/dashboard/account', label: 'My Account', icon: UserRound }],
+    items: [
+      { to: '/dashboard/affiliate', label: 'Affiliate', icon: HandCoins },
+      { to: '/dashboard/account', label: 'My Account', icon: UserRound },
+    ],
   },
 ];
 
