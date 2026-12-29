@@ -23,12 +23,20 @@ const documents = {
       'Kami menggunakan data untuk menjalankan layanan yang kamu minta, melindungi akun, dan memenuhi kewajiban hukum. Akses dibatasi sesuai tugas pengelola layanan dan penyedia teknis. Kami tidak menjual data Google atau menggunakannya untuk iklan yang dipersonalisasi. Saat kamu memutar video YouTube, membuka Google Sheets, atau menghubungi WhatsApp, penyedia tersebut dapat memproses data sesuai kebijakan mereka, termasuk di luar Indonesia.',
     ],
     [
+      'Siapa yang menerima data akun Google?',
+      'Supabase Auth yang kami jalankan di server Eduwikan memeriksa identitas Google dan mengelola sesi. Saat kamu memesan, kami mengirim nama dan email akun kepada Mayar untuk membuat tagihan dan mengenali pembeli. Kami tidak meneruskan token login Google kepada Mayar atau affiliate. Affiliate hanya melihat jumlah pesanan lunas dari rujukan mereka.',
+    ],
+    [
+      'Bagaimana data dilindungi?',
+      'Koneksi ke eduwikan.id dan layanan autentikasi menggunakan HTTPS. Server memeriksa sesi serta status akun sebelum memberikan akses ke data member. Hanya admin yang dapat mengelola pengguna dan transaksi melalui panel admin. Kami membatasi akses ke PDF privat berdasarkan produk yang dimiliki akun. Jika kamu mencurigai penggunaan akun tanpa izin, segera hubungi halo@eduwikan.id.',
+    ],
+    [
       'Penyimpanan dan hakmu',
       'Data akun dan progres disimpan selama akun digunakan untuk mengakses layanan. Setelah permintaan penghapusan terverifikasi, kami menghapus atau menganonimkan data yang tidak lagi diperlukan. Catatan transaksi atau sengketa dapat disimpan selama diperlukan untuk kewajiban hukum dan penyelesaian masalah. Salinan cadangan mengikuti siklus penggantian cadangan.',
     ],
     [
       'Cara meminta salinan, koreksi, atau penghapusan',
-      'Kirim permintaan dari email akunmu ke halo@eduwikan.id dengan subjek “Privasi Eduwikan”. Jelaskan data yang ingin diakses, diperbaiki, atau dihapus. Kami akan memeriksa identitasmu sebelum menindaklanjuti. Kamu juga bisa mencabut akses Eduwikan di pengaturan koneksi akun Google. Pencabutan akses Google dan penghapusan akun Eduwikan merupakan dua tindakan terpisah.',
+      'Kirim permintaan dari email akunmu ke halo@eduwikan.id dengan subjek “Privasi Eduwikan”. Jelaskan data yang ingin diakses, diperbaiki, atau dihapus. Kami akan memeriksa identitasmu sebelum menindaklanjuti. Kamu juga bisa mencabut akses Eduwikan di pengaturan koneksi akun Google. Mencabut koneksi Google tidak otomatis menghapus data yang sudah tersimpan di Eduwikan. Untuk menghapusnya, gunakan prosedur permintaan di atas.',
     ],
   ],
   'terms-of-service': [
@@ -80,6 +88,7 @@ export function legalPages() {
 <body><header><nav><a href="/">EDU<b>WIKAN</b></a><a href="/${other}">${documents[other][0]}</a></nav></header>
 <main><small>Terakhir diperbarui 29 Desember 2026</small><h1>${title}</h1><p>${lead}</p>
 ${sections.map(([heading, text]) => `<h2>${heading}</h2><p>${text.replace('halo@eduwikan.id', '<a href="mailto:halo@eduwikan.id">halo@eduwikan.id</a>')}</p>`).join('')}
+${slug === 'privacy-policy' ? '<p><a href="https://myaccount.google.com/connections">Kelola koneksi akun Google</a></p>' : ''}
 </main><footer><a href="/">Kembali ke beranda</a><a href="mailto:halo@eduwikan.id">halo@eduwikan.id</a></footer></body></html>`,
         });
       }

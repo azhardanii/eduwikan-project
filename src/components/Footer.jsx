@@ -123,6 +123,10 @@ export function Footer({ onCheckoutProduct }) {
           </span>
         </div>
       </div>
+      <nav aria-label="Informasi layanan" className="relative flex justify-center gap-4 py-5 text-sm text-white">
+        <a className="underline" href="/privacy-policy">Kebijakan Privasi</a>
+        <a className="underline" href="/terms-of-service">Syarat Layanan</a>
+      </nav>
     </footer>
   );
 }

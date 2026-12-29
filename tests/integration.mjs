@@ -85,8 +85,24 @@ async function request(path, role, status = 200, method = 'GET', body) {
   return data;
 }
 try {
-  for (const page of ['privacy-policy', 'terms-of-service'])
-    assert.match(await (await real(base + '/' + page)).text(), /halo@eduwikan.id/);
+  // Public verification must work without a session, redirects, or client-side React.
+  const publicHtml = async (path) => {
+    const response = await real(base + path, { redirect: 'manual' });
+    assert.equal(response.status, 200, path);
+    assert.match(response.headers.get('content-type'), /text\/html/);
+    return response.text();
+  };
+  const home = await publicHtml('/');
+  assert.match(home, /<h1>Eduwikan.id<\/h1>/);
+  for (const page of ['privacy-policy', 'terms-of-service']) {
+    assert.ok(home.includes('href="https://eduwikan.id/' + page + '"'));
+    const html = await publicHtml('/' + page);
+    assert.match(html, /halo@eduwikan.id/);
+    if (page === 'privacy-policy') {
+      for (const section of ['Data dari Google', 'Bagaimana data dilindungi?', 'Penyimpanan dan hakmu', 'penghapusan'])
+        assert.ok(html.includes(section), section);
+    }
+  }
   assert.equal((await request('products')).length, 3);
   await request('member', null, 401);
   await request('member', 'invalid', 403);
