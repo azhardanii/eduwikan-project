@@ -1,38 +1,3 @@
-import { ADMIN_ORDERS, ADMIN_USERS } from '../data/appData';
-import { CAREER_TOOLS, SEED_ACCESS, SEED_PRODUCTS } from '../data/catalog';
-import { usePersistentState } from './shared';
-
-// Demo stores. The member dashboard, admin panel and landing page read the
-// same records (saved in this browser), so whatever the admin changes shows
-// up for the member. With Firebase these become Firestore collections.
-
-export function useProducts() {
-  return usePersistentState('catalog-products', SEED_PRODUCTS);
-}
-
-export function useAccess() {
-  const [items, setItems] = usePersistentState('catalog-access', SEED_ACCESS);
-  // Career Tools is built in: always present, never edited or deleted.
-  const withBuiltIn = items.some((a) => a.id === CAREER_TOOLS.id) ? items : [...items, CAREER_TOOLS];
-  return [withBuiltIn, setItems];
-}
-
-/** Admin's user list; product access per user lives here. */
-export function useUsers() {
-  return usePersistentState('admin-users', ADMIN_USERS);
-}
-
-export function useOrders() {
-  return usePersistentState('orders', ADMIN_ORDERS);
-}
-
-/** Product ids a member owns: from their row in the admin user list, matched by Gmail. */
-export function ownedProductsFor(users, email) {
-  const user = users.find((u) => u.email.toLowerCase() === (email || '').toLowerCase());
-  if (!user || !user.active) return [];
-  return user.products;
-}
-
 /** Access ids unlocked by the given products. */
 export function unlockedAccess(products, ownedIds) {
   return new Set(products.filter((p) => ownedIds.includes(p.id)).flatMap((p) => p.accessIds));

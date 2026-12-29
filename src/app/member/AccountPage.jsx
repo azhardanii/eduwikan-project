@@ -30,7 +30,7 @@ export function AccountPage() {
     const reader = new FileReader();
     reader.onload = () => {
       updateMember({ photo: reader.result });
-      showToast('Foto profil diperbarui');
+
     };
     reader.readAsDataURL(file);
   };
@@ -50,7 +50,7 @@ export function AccountPage() {
             >
               <Camera className="h-4 w-4" />
             </button>
-            <input ref={fileRef} type="file" accept="image/*" onChange={onPhoto} className="hidden" />
+            <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" onChange={onPhoto} className="hidden" />
           </div>
           <p className="mt-4 text-lg font-bold text-ew-ink">{member.name}</p>
           <p className="text-ew-muted">{member.email}</p>
@@ -93,7 +93,7 @@ export function AccountPage() {
                 const clean = name.trim();
                 if (!clean) return;
                 updateMember({ name: clean });
-                showToast('Nama berhasil disimpan');
+
               }}
             >
               <label className="flex-1 text-[15px] font-semibold text-ew-ink">

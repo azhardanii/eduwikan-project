@@ -1,0 +1,131 @@
+import { z } from 'zod';
+import { db, id, title, check, admins, audit } from './common.js';
+const file = z.object({ fileId: z.uuid(), name: title, size: z.number().int().positive() }).nullable();
+const video = z
+  .string()
+  .max(500)
+  .regex(
+    /^https:\/\/(?:www\.|m\.)?(?:youtube\.com\/(?:watch\?.*v=|embed\/|shorts\/|live\/)|youtu\.be\/)[\w-]{11}/,
+  )
+  .or(z.literal(''));
+const product = z.object({
+  title,
+  short: title,
+  emoji: z.string().max(40),
+  brand: title,
+  tagline: z.string().max(500),
+  description: z.string().max(8000),
+  price: z.number().int().positive().max(2e9),
+  sellOnline: z.boolean(),
+  mayarUrl: z
+    .string()
+    .regex(/^https:\/\/[\w.-]+\.myr\.id\//)
+    .or(z.literal('')),
+  features: z.array(title).max(80),
+  accessIds: z.array(id).max(300),
+});
+const material = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('video'), videos: z.array(z.object({ id, title, url: video })).max(500) }),
+  z.object({ type: z.literal('pdf'), pdf: file }),
+  z.object({
+    type: z.literal('template'),
+    sheetUrl: z
+      .string()
+      .regex(/^https:\/\/docs\.google\.com\/(spreadsheets|document|presentation)\/.*d\/[\w-]+/)
+      .or(z.literal('')),
+    tutorial: z.object({ kind: z.enum(['none', 'video', 'pdf']), url: video, pdf: file }),
+  }),
+]);
+export function complete(m) {
+  const c = m.content;
+  if (m.type === 'career') return m.builtIn;
+  if (m.type === 'pdf') return !!c.pdf?.fileId;
+  if (m.type === 'video') return !!c.videos?.length && c.videos.every((v) => v.url);
+  return (
+    !!c.sheetUrl &&
+    (c.tutorial.kind === 'none' || (c.tutorial.kind === 'pdf' ? !!c.tutorial.pdf : !!c.tutorial.url))
+  );
+}
+export const withMaterials = { materials: { orderBy: { position: 'asc' }, include: { material: true } } };
+export function ready(p) {
+  return p.sellOnline && p.materials.length > 0 && p.materials.every((r) => complete(r.material));
+}
+export async function change(req, res) {
+  const key = id.parse(req.params.key);
+  const kind = req.params.kind;
+  const deleting = req.method === 'DELETE';
+  const body = req.body;
+  await db.$transaction(
+    async (tx) => {
+      if (kind === 'products') {
+        if (deleting) await tx.product.delete({ where: { id: key } });
+        else {
+          const { accessIds, ...fields } = product.parse(body);
+          const links = accessIds.map((materialId, position) => ({ position, materialId }));
+          await tx.product.upsert({
+            where: { id: key },
+            create: { id: key, ...fields, position: await tx.product.count(), materials: { create: links } },
+            update: { ...fields, materials: { deleteMany: {}, create: links } },
+          });
+        }
+      } else if (kind === 'access') {
+        check(key !== 'career-tools');
+        if (deleting) await tx.material.delete({ where: { id: key, builtIn: false } });
+        else {
+          const { type, ...content } = material.parse(body);
+          const row = {
+            type,
+            title: title.parse(body.title),
+            description: z
+              .string()
+              .max(8000)
+              .parse(body.description || ''),
+            content,
+          };
+          await tx.material.upsert({ where: { id: key }, create: { id: key, ...row }, update: row });
+        }
+      } else if (kind === 'users' && !deleting) {
+        const data = z
+          .object({
+            role: z.enum(['admin', 'member']),
+            name: title,
+            active: z.boolean(),
+            products: z.array(id),
+            previous: z.array(id),
+          })
+          .parse(body);
+        const target = await tx.profile.findUniqueOrThrow({ where: { id: key } });
+        const role = data.role.toUpperCase();
+        check(!admins.includes(target.email) || target.id === req.user.id);
+        check(target.role === role || (req.owner && key !== req.user.id));
+        check(key !== req.user.id || data.active);
+        check(req.owner || target.role !== 'ADMIN' || target.id === req.user.id);
+        await tx.profile.update({ where: { id: key }, data: { name: data.name, role, active: data.active } });
+        for (const productId of data.products.filter((x) => !data.previous.includes(x))) {
+          const pair = { userId: key, productId };
+          await tx.enrollment.upsert({
+            where: { userId_productId: pair },
+            create: pair,
+            update: { revokedAt: null, grantedAt: new Date() },
+          });
+        }
+        await tx.enrollment.updateMany({
+          where: {
+            userId: key,
+            productId: { in: data.previous.filter((x) => !data.products.includes(x)) },
+            revokedAt: null,
+          },
+          data: { revokedAt: new Date() },
+        });
+      } else if (kind === 'affiliates' && !deleting) {
+        await tx.affiliate.update({
+          where: { userId: key },
+          data: { status: z.enum(['APPROVED', 'REJECTED']).parse(body.status) },
+        });
+      } else check(false, 404);
+      await audit(tx, req.user.id, 'admin', (deleting ? 'Menghapus ' : 'Memperbarui ') + kind + ' ' + key);
+    },
+    { isolationLevel: 'Serializable' },
+  );
+  res.json({ ok: true });
+}

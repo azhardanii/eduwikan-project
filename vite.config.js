@@ -1,3 +1,4 @@
+import { legalPages } from './legal.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { defineConfig } from 'vite';
@@ -17,7 +18,14 @@ function copyIndexTo404Plugin() {
   };
 }
 
-export default defineConfig({
-  base: '/eduwikan-project/',
-  plugins: [react(), copyIndexTo404Plugin()],
-});
+export default defineConfig(({ mode }) => ({
+  base: mode !== 'pages' ? '/' : '/eduwikan-project/',
+  server: {
+    proxy: {
+      '/api': 'http://localhost:3000',
+      '/privacy-policy': 'http://localhost:3000',
+      '/terms-of-service': 'http://localhost:3000',
+    },
+  },
+  plugins: [legalPages(), react(), copyIndexTo404Plugin()],
+}));

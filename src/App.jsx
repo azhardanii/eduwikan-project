@@ -1,61 +1,119 @@
-import { useState } from 'react';
+import { useEffect, useState, lazy, Suspense } from 'react';
 import { V1Page } from './variants/v1/V1Page';
-import { V2Page } from './variants/v2/V2Page';
-import { V3Page } from './variants/v3/V3Page';
+
 import { LoginPage } from './components/LoginPage';
-import { MemberApp } from './app/member/MemberApp';
-import { AdminApp } from './app/admin/AdminApp';
+const V2Page = lazy(() => import('./variants/v2/V2Page').then((m) => ({ default: m.V2Page })));
+const V3Page = lazy(() => import('./variants/v3/V3Page').then((m) => ({ default: m.V3Page })));
+const MemberApp = lazy(() => import('./app/member/MemberApp').then((m) => ({ default: m.MemberApp })));
+const AdminApp = lazy(() => import('./app/admin/AdminApp').then((m) => ({ default: m.AdminApp })));
 import { navigate, useLocation } from './router';
-import { setLoggedIn } from './app/session';
+import { api, auth, callback, login, logout } from './app/session';
 
-/**
- * Routes
- *   /            landing (default v1; ?v=2 and ?v=3 for the other variants)
- *   /login       Google-only login (?buy=<productId> continues to the billing popup)
- *   /dashboard/* member area
- *   /admin/*     admin panel
- */
-function getVariant(search) {
-  const v = new URLSearchParams(search).get('v');
-  if (v === '2' || v === 'v2') return 'v2';
-  if (v === '3' || v === 'v3') return 'v3';
-  return 'v1';
-}
-
-export default function App() {
-  const { path, search } = useLocation();
-  // The old landing page (now v3) keeps its splash intro, only on a direct first visit.
-  const [showIntro] = useState(() => path === '/' && getVariant(search) === 'v3');
-
-  const openLogin = () => navigate('/login');
-  const logout = () => {
-    setLoggedIn(false);
-    navigate('/login');
-  };
-
-  if (path === '/admin' || path.startsWith('/admin/')) {
-    return <AdminApp path={path} onLogout={logout} />;
-  }
-  if (path === '/dashboard' || path.startsWith('/dashboard/')) {
-    return <MemberApp path={path} search={search} onLogout={logout} />;
-  }
-  if (path === '/login') {
-    const buy = new URLSearchParams(search).get('buy');
+function Protected({ path, search, area }) {
+  const [data, setData] = useState(null);
+  const [error, setError] = useState('');
+  const buy = new URLSearchParams(search).get('buy');
+  useEffect(() => {
+    let gone = false,
+      subscription;
+    const start = async () => {
+      if (area === 'callback') return callback();
+      const client = await auth();
+      const {
+        data: { session },
+      } = await client.getSession();
+      if (gone) return;
+      if (!session) {
+        if (area === 'login') setData({});
+        else navigate('/login' + (buy ? '?buy=' + encodeURIComponent(buy) : ''), { replace: true });
+        return;
+      }
+      subscription = client.onAuthStateChange((event, next) => {
+        if (event === 'SIGNED_OUT' || (next && next.user.id !== session.user.id)) location.replace('/login');
+      }).data.subscription;
+      if (area === 'login') {
+        navigate('/dashboard' + search, { replace: true });
+        return;
+      }
+      const order = new URLSearchParams(search).get('order');
+      if (order && /^[a-f0-9-]{36}$/.test(order)) {
+        await api('/orders/' + order + '/check', 'POST').catch(() => {});
+      }
+      const result = await api('/' + area);
+      if (!gone) setData(result);
+    };
+    start().catch((e) => {
+      if (!gone) setError(e.message);
+    });
+    return () => {
+      gone = true;
+      subscription?.unsubscribe();
+    };
+  }, [area]);
+  if (error)
+    return (
+      <main className="mx-auto max-w-lg p-10 text-ew-navy">
+        <p role="alert">{error}</p>
+        <a href="/" className="underline">
+          Beranda
+        </a>{' '}
+        · <button onClick={logout}>Keluar dan coba lagi</button>
+      </main>
+    );
+  if (!data)
+    return (
+      <p className="p-12 text-center" role="status">
+        Memeriksa sesi…
+      </p>
+    );
+  if (area === 'login')
     return (
       <LoginPage
         buyProductId={buy}
+        onLoginSuccess={() => login(buy)}
         onBackHome={() => navigate('/')}
         onSeeProducts={() => navigate('/#produk')}
-        onLoginSuccess={() => {
-          setLoggedIn(true);
-          navigate(buy ? `/dashboard?buy=${encodeURIComponent(buy)}` : '/dashboard');
-        }}
       />
     );
-  }
-
-  const variant = getVariant(search);
-  if (variant === 'v2') return <V2Page onOpenLogin={openLogin} />;
-  if (variant === 'v3') return <V3Page showIntro={showIntro} onOpenLogin={openLogin} />;
-  return <V1Page onOpenLogin={openLogin} />;
+  const Page = area === 'admin' ? AdminApp : MemberApp;
+  return (
+    <Suspense fallback={<p className="p-10">Memuat dashboard…</p>}>
+      <Page path={path} search={search} data={data} setData={setData} onLogout={logout} />
+    </Suspense>
+  );
+}
+export default function App() {
+  const { path, search } = useLocation();
+  const [showIntro] = useState(() => path === '/');
+  const params = new URLSearchParams(search);
+  useEffect(() => {
+    const ref = params.get('ref');
+    if (ref && /^[A-Z0-9]{5,24}$/.test(ref)) sessionStorage.setItem('ref', ref);
+  }, [search]);
+  const area =
+    path === '/auth/callback'
+      ? 'callback'
+      : path === '/login'
+        ? 'login'
+        : /^\/admin(\/|$)/.test(path)
+          ? 'admin'
+          : /^\/dashboard(\/|$)/.test(path)
+            ? 'member'
+            : null;
+  if (area) return <Protected key={area} area={area} path={path} search={search} />;
+  const onOpenLogin = () => navigate('/login');
+  const variant = params.get('v');
+  if (['2', 'v2'].includes(variant))
+    return (
+      <Suspense fallback={null}>
+        <V2Page onOpenLogin={onOpenLogin} />
+      </Suspense>
+    );
+  if (['3', 'v3'].includes(variant))
+    return (
+      <Suspense fallback={null}>
+        <V3Page onOpenLogin={onOpenLogin} showIntro={showIntro} />
+      </Suspense>
+    );
+  return <V1Page onOpenLogin={onOpenLogin} />;
 }

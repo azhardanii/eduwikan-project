@@ -5,8 +5,7 @@
 // Produk     = yang dijual. Tiap produk memilih File Akses mana saja yang
 //              didapat pembelinya (accessIds).
 //
-// Ini data awal untuk mode simulasi (disimpan di browser). Setelah Firebase
-// aktif, data ini pindah ke Firestore dan dikelola penuh dari panel admin.
+// Data awal untuk seed Prisma.
 // ============================================================================
 
 export const ACCESS_TYPES = {
@@ -31,7 +30,7 @@ const videos = (prefix, titles) => titles.map((title, i) => ({ id: `${prefix}-${
 /*
  * Access item shapes
  *   video    : { videos: [{ id, title, url }] }                url = link YouTube Unlisted
- *   pdf      : { pdf: { fileId, name, size } | null }           file disimpan terpisah (IndexedDB / Storage)
+ *   pdf      : { pdf: { fileId, name, size } | null }           file disimpan terpisah (Supabase Storage privat)
  *   template : { sheetUrl, tutorial: { kind: 'none'|'video'|'pdf', url, pdf } }
  */
 export const SEED_ACCESS = [

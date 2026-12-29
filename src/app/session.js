@@ -1,19 +1,53 @@
-// Demo login state. With Firebase this is replaced by onAuthStateChanged().
-const KEY = 'eduwikan:session';
-
-export const isLoggedIn = () => {
-  try {
-    return window.localStorage.getItem(KEY) === '1';
-  } catch {
-    return false;
+import { createClient } from '@supabase/supabase-js';
+let client;
+export function auth() {
+  return (client ??= fetch('/api/config').then(async (res) => {
+    if (!res.ok) throw Error('Login belum tersedia.');
+    const { url, anon } = await res.json();
+    return createClient(url, anon, { auth: { flowType: 'pkce', detectSessionInUrl: false } }).auth;
+  }));
+}
+export async function login(buy) {
+  sessionStorage.setItem('buy', buy || '');
+  const { error } = await (
+    await auth()
+  ).signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + '/auth/callback' } });
+  if (error) throw error;
+}
+export async function logout() {
+  const { error } = await (await auth()).signOut({ scope: 'local' });
+  if (error) {
+    window.alert('Logout gagal. Periksa koneksi dan coba lagi.');
+    return;
   }
-};
-
-export function setLoggedIn(value) {
-  try {
-    if (value) window.localStorage.setItem(KEY, '1');
-    else window.localStorage.removeItem(KEY);
-  } catch {
-    /* storage disabled */
+  location.replace('/');
+}
+let exchange;
+export function callback() {
+  return (exchange ??= (async () => {
+    const code = new URLSearchParams(location.search).get('code');
+    if (!code) throw Error('Login Google dibatalkan.');
+    const { error } = await (await auth()).exchangeCodeForSession(code);
+    if (error) throw Error('Sesi login kedaluwarsa. Coba lagi.');
+    history.replaceState({}, '', '/auth/callback');
+    await api('/login', 'POST');
+    const buy = sessionStorage.getItem('buy');
+    sessionStorage.removeItem('buy');
+    location.replace('/dashboard' + (buy ? '?buy=' + encodeURIComponent(buy) : ''));
+  })());
+}
+export async function api(path, method = 'GET', data) {
+  const {
+    data: { session },
+  } = await (await auth()).getSession();
+  if (!session) throw Error('Silakan masuk kembali.');
+  const headers = { Authorization: 'Bearer ' + session.access_token };
+  const file = data instanceof Blob;
+  if (data) headers['Content-Type'] = file ? 'application/pdf' : 'application/json';
+  const res = await fetch('/api' + path, { method, headers, body: file ? data : JSON.stringify(data) });
+  if (!res.ok) {
+    const message = (await res.json().catch(() => null))?.error;
+    throw Error(message || 'Permintaan gagal. Coba lagi.');
   }
+  return res.headers.get('content-type')?.includes('application/pdf') ? res.blob() : res.json();
 }

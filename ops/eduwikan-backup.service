@@ -1,0 +1,10 @@
+[Unit]
+Description=Backup database Eduwikan ke Restic
+After=docker.service network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/eduwikan-backup.env
+ExecStart=/bin/bash /opt/eduwikan/backup.sh
+PrivateTmp=true
+UMask=0077

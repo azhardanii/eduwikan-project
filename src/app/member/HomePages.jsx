@@ -13,7 +13,7 @@ import {
 import { linkProps } from '../../router';
 import {
   INSTAGRAM_URL,
-  MEMBER_ACTIVITY,
+
   PAYMENT_STATUS,
   formatRupiah,
 } from '../../data/appData';
@@ -23,7 +23,7 @@ import { Card, PageTitle } from './ui';
 const TOP_ACCENT = ['bg-emerald-500', 'bg-sky-500', 'bg-ew-yellow', 'bg-violet-500'];
 
 function ProductCard({ product, owned, index }) {
-  const { openBilling } = useMember();
+  const { openBilling,canPay } = useMember();
   return (
     <article
       className={`relative flex flex-col overflow-hidden rounded-3xl bg-white p-6 pt-7 ${
@@ -68,10 +68,10 @@ function ProductCard({ product, owned, index }) {
             </p>
             <button
               type="button"
-              onClick={() => openBilling(product)}
+              disabled={!canPay||!product.ready} onClick={() => openBilling(product)}
               className="flex w-full items-center justify-center gap-2 rounded-xl bg-ew-yellow py-3 font-bold text-ew-ink hover:bg-ew-yellow-hover"
             >
-              <ShoppingBag className="h-4 w-4" /> Beli Sekarang
+              <ShoppingBag className="h-4 w-4" /> {canPay&&product.ready?'Beli Sekarang':'Belum tersedia'}
             </button>
           </>
         )}
@@ -93,7 +93,7 @@ function ProductGrid() {
 }
 
 export function BerandaPage() {
-  const { member, owned, products } = useMember();
+  const { member, owned, products,activities } = useMember();
   return (
     <>
       <PageTitle
@@ -104,8 +104,8 @@ export function BerandaPage() {
       <Card className="mt-6 p-6">
         <h2 className="text-lg font-bold text-ew-ink">Aktivitas Terakhir</h2>
         <ul className="mt-4 grid gap-x-10 gap-y-4 md:grid-cols-2">
-          {MEMBER_ACTIVITY.map((a) => (
-            <li key={a.text} className="flex gap-3">
+          {activities.map((a) => (
+            <li key={a.id} className="flex gap-3">
               <BookOpen className="mt-0.5 h-4 w-4 shrink-0 text-ew-muted" />
               <span>
                 <span className="block text-[15px] text-ew-ink">{a.text}</span>

@@ -1,0 +1,158 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum Role {
+  MEMBER
+  ADMIN
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+  EXPIRED
+}
+
+enum AffiliateStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model Profile {
+  /// Supabase Auth user UUID. Provision only after verifying the session.
+  id         String       @id @db.Uuid
+  email      String       @unique
+  name       String
+  role       Role         @default(MEMBER)
+  active     Boolean      @default(true)
+  createdAt  DateTime     @default(now()) @db.Timestamptz
+  state      Json         @default("{}")
+  photo      String?
+  lastSeen   DateTime?    @db.Timestamptz
+  orders     Order[]
+  grants     Enrollment[]
+  affiliate  Affiliate?
+  progress   Progress[]
+  activities Activity[]
+}
+
+model Product {
+  id          String            @id
+  position    Int
+  short       String
+  emoji       String
+  brand       String
+  title       String
+  tagline     String
+  description String
+  price       Int
+  sellOnline  Boolean           @default(false)
+  mayarUrl    String
+  features    String[]
+  materials   ProductMaterial[]
+  items       OrderItem[]
+  grants      Enrollment[]
+}
+
+model Material {
+  id          String            @id
+  type        String
+  title       String
+  description String
+  builtIn     Boolean           @default(false)
+  content     Json
+  products    ProductMaterial[]
+  progress    Progress[]
+}
+
+model ProductMaterial {
+  productId  String
+  materialId String
+  position   Int
+  product    Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  material   Material @relation(fields: [materialId], references: [id])
+
+  @@id([productId, materialId])
+  @@index([materialId])
+}
+
+model Order {
+  id            String        @id @default(uuid()) @db.Uuid
+  pendingKey    String?       @unique
+  paymentUrl    String?
+  transactionId String?       @unique
+  expiresAt     DateTime?     @db.Timestamptz
+  mayarId       String?       @unique
+  userId        String        @db.Uuid
+  user          Profile       @relation(fields: [userId], references: [id])
+  status        PaymentStatus @default(PENDING)
+  total         Int
+  createdAt     DateTime      @default(now()) @db.Timestamptz
+  paidAt        DateTime?     @db.Timestamptz
+  items         OrderItem[]
+  affiliateId   String?       @db.Uuid
+  affiliate     Affiliate?    @relation(fields: [affiliateId], references: [userId])
+  commission    Int           @default(0)
+
+  @@index([userId, createdAt])
+}
+
+model OrderItem {
+  orderId   String  @db.Uuid
+  productId String
+  price     Int
+  order     Order   @relation(fields: [orderId], references: [id])
+  product   Product @relation(fields: [productId], references: [id])
+
+  @@id([orderId, productId])
+}
+
+model Enrollment {
+  userId    String    @db.Uuid
+  productId String
+  user      Profile   @relation(fields: [userId], references: [id])
+  product   Product   @relation(fields: [productId], references: [id])
+  grantedAt DateTime  @default(now()) @db.Timestamptz
+  revokedAt DateTime? @db.Timestamptz
+
+  @@id([userId, productId])
+}
+
+model Affiliate {
+  userId   String          @id @db.Uuid
+  user     Profile         @relation(fields: [userId], references: [id])
+  whatsapp String
+  code     String?         @unique
+  status   AffiliateStatus @default(PENDING)
+  orders   Order[]
+}
+
+model Progress {
+  userId     String   @db.Uuid
+  materialId String
+  user       Profile  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  material   Material @relation(fields: [materialId], references: [id], onDelete: Cascade)
+  data       Json
+  updatedAt  DateTime @updatedAt @db.Timestamptz
+
+  @@id([userId, materialId])
+}
+
+model Activity {
+  id        String   @id @default(uuid()) @db.Uuid
+  actorId   String?  @db.Uuid
+  actor     Profile? @relation(fields: [actorId], references: [id])
+  action    String
+  createdAt DateTime @default(now()) @db.Timestamptz
+
+  @@index([createdAt])
+}

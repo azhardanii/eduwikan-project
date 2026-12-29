@@ -22,9 +22,9 @@ import { linkProps } from '../../router';
 import {
   APPLICATION_STATUSES,
   CHECKLIST_GROUPS,
-  INTERVIEW_QUESTIONS,
+
   INTERVIEW_TIPS,
-  MEMBER_ACTIVITY,
+
   QUESTION_CATEGORIES,
   STAR_STEPS,
 } from '../../data/appData';
@@ -64,7 +64,7 @@ function checklistItems() {
 /* ------------------------------------------------------------------ */
 
 export function CareerSummaryPage() {
-  const { member, progress, applications } = useMember();
+  const { member, progress, applications, activities, questions: INTERVIEW_QUESTIONS } = useMember();
   const learned = progress.learnedQuestions.length;
   const allChecklist = checklistItems();
   const checkedCount = allChecklist.filter((i) => progress.checked.includes(i.id)).length;
@@ -177,8 +177,8 @@ export function CareerSummaryPage() {
         <Card className="p-6">
           <h2 className="text-lg font-bold text-ew-ink">Aktivitas Terakhir</h2>
           <ul className="mt-4 space-y-3">
-            {MEMBER_ACTIVITY.map((a) => (
-              <li key={a.text} className="flex gap-3">
+            {activities.map((a) => (
+              <li key={a.id} className="flex gap-3">
                 <BookOpen className="mt-0.5 h-4 w-4 shrink-0 text-ew-muted" />
                 <span>
                   <span className="block text-[15px] text-ew-ink">{a.text}</span>
@@ -249,7 +249,7 @@ function ChecklistCard({ group }) {
 }
 
 export function InterviewPage() {
-  const { progress, navigate } = useMember();
+  const { progress, navigate,questions: INTERVIEW_QUESTIONS } = useMember();
   const learned = progress.learnedQuestions.length;
   const total = INTERVIEW_QUESTIONS.length;
   return (
@@ -329,6 +329,7 @@ export function InterviewPage() {
 /* ------------------------------------------------------------------ */
 
 export function QuestionsPage({ initialCategory }) {
+ const {questions:INTERVIEW_QUESTIONS}=useMember()
   const { progress, setProgress } = useMember();
   const [category, setCategory] = useState(initialCategory || 'all');
   const [query, setQuery] = useState('');

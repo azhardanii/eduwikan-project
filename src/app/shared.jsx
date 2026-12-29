@@ -14,27 +14,6 @@ export function BrandLogo({ dark = false, size = 'h-10 w-10', className = '' }) 
   );
 }
 
-/** useState that survives reloads (demo persistence until a real backend exists). */
-export function usePersistentState(key, initial) {
-  const storageKey = `eduwikan:${key}`;
-  const [value, setValue] = useState(() => {
-    try {
-      const raw = window.localStorage.getItem(storageKey);
-      return raw ? JSON.parse(raw) : initial;
-    } catch {
-      return initial;
-    }
-  });
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(storageKey, JSON.stringify(value));
-    } catch {
-      /* storage full or disabled: keep in-memory state */
-    }
-  }, [storageKey, value]);
-  return [value, setValue];
-}
-
 export function ProgressBar({ value, dark = false, className = '' }) {
   return (
     <div className={`h-2 w-full overflow-hidden rounded-full ${dark ? 'bg-white/15' : 'bg-ew-navy-soft'} ${className}`}>

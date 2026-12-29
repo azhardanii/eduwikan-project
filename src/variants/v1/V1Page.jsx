@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ArrowRight,
   Briefcase,
@@ -28,8 +28,6 @@ import {
   X,
 } from 'lucide-react';
 import { navigate } from '../../router';
-import { useProducts } from '../../app/catalogStore';
-import { isLoggedIn } from '../../app/session';
 import { Reveal } from '../../components/Reveal';
 import {
   CONTACT_EMAIL,
@@ -249,9 +247,32 @@ function Marquee() {
 
 /* ------------------------------------------------------------------ */
 
-function ProductsSection({ onCheckout }) {
-  const [allProducts] = useProducts();
-  const products = allProducts.filter((p) => p.sellOnline);
+function ServerProducts({ onCheckout }) {
+  const [products, setProducts] = useState(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch('/api/products', { signal: controller.signal })
+      .then((res) => {
+        if (!res.ok) throw new Error('Catalog unavailable');
+        return res.json();
+      })
+      .then(setProducts)
+      .catch(() => {
+        if (!controller.signal.aborted) setProducts(false);
+      });
+    return () => controller.abort();
+  }, []);
+  if (!products) return (
+    <p id="produk" role="status" className="py-16 text-center">
+      {products === null ? 'Memuat produk…' : 'Katalog belum bisa dimuat. Coba muat ulang halaman.'}
+    </p>
+  );
+  return <ProductList products={products} onCheckout={onCheckout} />;
+}
+
+const ProductsSection = ServerProducts;
+
+function ProductList({ products, onCheckout }) {
   const styles = [
     { card: 'bg-ew-navy text-white', brand: 'text-ew-yellow', muted: 'text-white/70', icon: 'bg-ew-yellow text-ew-ink', check: 'text-ew-yellow', btn: 'bg-ew-yellow text-ew-ink hover:bg-ew-yellow-hover', sub: 'text-white/55' },
     { card: 'border border-ew-line bg-ew-bg text-ew-ink', brand: 'text-ew-muted', muted: 'text-ew-muted', icon: 'bg-ew-navy text-ew-yellow', check: 'text-ew-ink', btn: 'bg-ew-navy text-white hover:bg-ew-navy-deep', sub: 'text-ew-muted' },
@@ -283,7 +304,7 @@ function ProductsSection({ onCheckout }) {
                 <article className={`relative flex h-full flex-col rounded-[28px] p-8 sm:p-9 ${s.card}`}>
                   {i === 0 && (
                     <span className="absolute right-6 top-6 rounded-full bg-ew-yellow px-3 py-1 text-xs font-bold text-ew-ink">
-                      Paling laris
+                      Eduwikan
                     </span>
                   )}
                   <span className={`flex h-12 w-12 items-center justify-center rounded-2xl ${s.icon}`}>
@@ -307,10 +328,10 @@ function ProductsSection({ onCheckout }) {
                     </p>
                     <button
                       type="button"
-                      onClick={() => onCheckout(p)}
+                      onClick={() => p.available?onCheckout(p):navigate('/dashboard/p/'+p.id)}
                       className={`mt-5 flex w-full items-center justify-center gap-2 rounded-2xl py-3.5 text-base font-bold transition-colors ${s.btn}`}
                     >
-                      <ShoppingBag className="h-5 w-5" /> Mulai Sekarang
+                      <ShoppingBag className="h-5 w-5" /> {p.available?'Mulai Sekarang':'Lihat di dashboard'}
                     </button>
                   </div>
                 </article>
@@ -796,7 +817,7 @@ function Footer({ onOpenLogin }) {
       </p>
       <div className="border-t border-white/10">
         <p className="mx-auto max-w-[1216px] px-5 py-6 text-sm text-white/60 sm:px-8">
-          © 2026 Eduwikan. All rights reserved.
+          © 2026 Eduwikan. <a href="/privacy-policy" className="ml-3 underline">Kebijakan Privasi</a> · <a href="/terms-of-service" className="underline">Syarat Layanan</a>
         </p>
       </div>
     </footer>
@@ -810,7 +831,7 @@ export function V1Page({ onOpenLogin }) {
   // popup on the dashboard, everyone else logs in first and then lands there.
   const startCheckout = (product) => {
     const id = encodeURIComponent(product.id);
-    navigate(isLoggedIn() ? `/dashboard?buy=${id}` : `/login?buy=${id}`);
+    navigate(`/login?buy=${id}`);
   };
   return (
     <div className="min-h-screen bg-white font-sans text-ew-ink">

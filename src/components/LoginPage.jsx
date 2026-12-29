@@ -1,8 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ArrowLeft, CheckCircle2, Loader2, Mail, ShoppingBag } from 'lucide-react';
 import { BrandLogo, GoogleIcon, LOGO_SRC } from '../app/shared';
-import { useProducts } from '../app/catalogStore';
-
 const HIGHLIGHTS = [
   'Belajar Excel dari 0 sampai Pivot Table',
   'Template keuangan & bisnis yang udah otomatis',
@@ -16,13 +14,27 @@ const HIGHLIGHTS = [
  */
 export function LoginPage({ onBackHome, onLoginSuccess, onSeeProducts, buyProductId }) {
   const [loading, setLoading] = useState(false);
-  const [products] = useProducts();
+  const [products, setProducts] = useState([]);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    if (buyProductId)
+      fetch('/api/products')
+        .then((r) => r.json())
+        .then((rows) => {
+          if (Array.isArray(rows)) setProducts(rows);
+        })
+        .catch(() => {});
+  }, [buyProductId]);
   const buyProduct = buyProductId && products.find((p) => p.id === buyProductId);
 
-  const handleGoogleLogin = () => {
-    // TODO: replace with the real Google Sign-In (Firebase Auth / GIS) call.
+  const handleGoogleLogin = async () => {
     setLoading(true);
-    setTimeout(() => onLoginSuccess?.(), 600);
+    try {
+      await onLoginSuccess();
+    } catch {
+      setError('Login Google gagal. Silakan coba lagi.');
+      setLoading(false);
+    }
   };
 
   return (
@@ -30,10 +42,17 @@ export function LoginPage({ onBackHome, onLoginSuccess, onSeeProducts, buyProduc
       {/* Left brand panel */}
       <aside
         className="relative hidden w-[49%] flex-col justify-between overflow-hidden bg-ew-navy p-12 text-white lg:flex"
-        style={{ backgroundImage: 'radial-gradient(ellipse at 85% 0%, rgba(255,255,255,0.12), transparent 50%)' }}
+        style={{
+          backgroundImage: 'radial-gradient(ellipse at 85% 0%, rgba(255,255,255,0.12), transparent 50%)',
+        }}
       >
         <span className="pointer-events-none absolute -bottom-24 -left-24 h-[360px] w-[360px] rounded-full bg-white/[0.05]" />
-        <button type="button" onClick={onBackHome} className="relative self-start" aria-label="Kembali ke beranda">
+        <button
+          type="button"
+          onClick={onBackHome}
+          className="relative self-start"
+          aria-label="Kembali ke beranda"
+        >
           <BrandLogo />
         </button>
         <div className="relative">
@@ -71,13 +90,19 @@ export function LoginPage({ onBackHome, onLoginSuccess, onSeeProducts, buyProduc
           {buyProduct ? (
             <>
               <h2 className="text-[34px] font-extrabold tracking-tight">Satu langkah lagi!</h2>
-              <p className="mt-2 text-lg text-ew-muted">Login pakai Google dulu, abis itu halaman pembayaran langsung muncul.</p>
+              <p className="mt-2 text-lg text-ew-muted">
+                Login pakai Google dulu, abis itu halaman pembayaran langsung muncul.
+              </p>
               <div className="mt-5 flex items-center justify-between gap-3 rounded-2xl border border-ew-line p-4">
                 <span className="min-w-0">
-                  <span className="block truncate font-semibold text-ew-ink">{buyProduct.emoji} {buyProduct.title}</span>
+                  <span className="block truncate font-semibold text-ew-ink">
+                    {buyProduct.emoji} {buyProduct.title}
+                  </span>
                   <span className="text-sm text-ew-muted">Sekali bayar, akses selamanya</span>
                 </span>
-                <span className="shrink-0 text-lg font-extrabold text-ew-ink">Rp{buyProduct.price.toLocaleString('id-ID')}</span>
+                <span className="shrink-0 text-lg font-extrabold text-ew-ink">
+                  Rp{buyProduct.price.toLocaleString('id-ID')}
+                </span>
               </div>
             </>
           ) : (
@@ -108,12 +133,26 @@ export function LoginPage({ onBackHome, onLoginSuccess, onSeeProducts, buyProduc
               <Mail className="h-4 w-4" />
             </span>
             <p className="text-sm leading-relaxed text-ew-muted">
-              <span className="font-bold text-ew-ink">Cukup satu akun Google.</span>{' '}
-              Nggak perlu daftar atau bikin password. Semua produk yang kamu beli tersimpan di akun ini.
+              <span className="font-bold text-ew-ink">Cukup satu akun Google.</span> Nggak perlu daftar atau
+              bikin password. Semua produk yang kamu beli tersimpan di akun ini.
             </p>
           </div>
 
           <p className="mt-8 text-center text-sm text-ew-muted">
+            {error && (
+              <span role="alert" className="block text-red-700">
+                {error}
+              </span>
+            )}
+            Dengan masuk, kamu menyetujui{' '}
+            <a href="/terms-of-service" className="underline">
+              Syarat Layanan
+            </a>{' '}
+            dan telah membaca{' '}
+            <a href="/privacy-policy" className="underline">
+              Kebijakan Privasi
+            </a>
+            .<br />
             Belum punya akun? Langsung login pakai Google, akunmu dibuat otomatis.{' '}
             <button
               type="button"

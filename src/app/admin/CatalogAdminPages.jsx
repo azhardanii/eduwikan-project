@@ -20,7 +20,7 @@ import {
 import { formatRupiah } from '../../data/appData';
 import { ACCESS_TYPES, accessMeta } from '../../data/catalog';
 import { googleCopyUrl, isGoogleFileUrl, mayarSlug, youtubeId } from '../catalogStore';
-import { MAX_PDF_BYTES, deletePdf, formatBytes, savePdf } from '../pdfStore';
+import { MAX_PDF_BYTES, formatBytes, savePdf } from '../pdfStore';
 import { Tag } from '../shared';
 import { useAdmin } from './adminStore';
 import { ConfirmModal, IconBtn, Modal, Panel, SearchBox, Title, YellowBtn, inputCls } from './AdminPages';
@@ -169,7 +169,7 @@ function ProductModal({ initial, onSave, onClose }) {
           {form.mayarUrl && !slug && <p className="mt-1.5 text-xs font-medium text-rose-600">Itu bukan link produk Mayar (formatnya https://toko.myr.id/pl/nama-produk).</p>}
           {slug && (
             <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">
-              Produk <strong>{slug}</strong> terdeteksi. Setelah API key Mayar aktif, nama dan harga diambil otomatis dari Mayar. Untuk sekarang isi manual di bawah.
+              Produk <strong>{slug}</strong> terdeteksi. Tautan ini hanya untuk referensi. Checkout memakai harga yang disimpan di sini.
             </p>
           )}
           <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_180px]">
@@ -177,7 +177,7 @@ function ProductModal({ initial, onSave, onClose }) {
               <input required value={form.title} onChange={set('title')} className={`${inputCls} mt-1.5`} />
             </label>
             <label className="block text-sm font-semibold text-ew-ink">Harga (Rp)
-              <input required type="number" min="0" value={form.price} onChange={set('price')} className={`${inputCls} mt-1.5`} />
+              <input required type="number" min="1" value={form.price} onChange={set('price')} className={`${inputCls} mt-1.5`} />
               <span className="mt-1 block text-xs font-normal text-ew-muted">{form.price ? formatRupiah(Number(form.price)) : '-'}</span>
             </label>
           </div>
@@ -218,7 +218,7 @@ function ProductModal({ initial, onSave, onClose }) {
 }
 
 export function ProductsPage() {
-  const { products, setProducts, access, users, setUsers, showToast } = useAdmin();
+  const { products, access, users, mutate, canPay } = useAdmin();
   const [editing, setEditing] = useState(null);
   const [deleting, setDeleting] = useState(null);
 
@@ -247,8 +247,9 @@ export function ProductsPage() {
               </div>
               <p className="mt-2 text-2xl font-extrabold text-ew-ink">{formatRupiah(p.price)}</p>
               <div className="mt-2 flex flex-wrap gap-1.5">
-                {p.sellOnline ? <Tag tone="green">Dijual online</Tag> : <Tag tone="gray">Tidak dijual</Tag>}
-                <Tag>{buyers} pembeli</Tag>
+                {p.sellOnline ? <Tag tone="green">Tampil di katalog</Tag> : <Tag tone="gray">Tidak dijual</Tag>}
+                <Tag>{buyers} pemilik</Tag>
+                {p.sellOnline && <Tag tone={p.ready && canPay?'green':'red'}>{!p.ready?'Lengkapi materi':canPay?'Checkout aktif':'Pembayaran nonaktif'}</Tag>}
               </div>
               {p.mayarUrl && (
                 <a href={p.mayarUrl} target="_blank" rel="noopener noreferrer" className="mt-2 flex items-center gap-1.5 truncate text-sm text-ew-muted hover:text-ew-ink">
@@ -276,26 +277,15 @@ export function ProductsPage() {
         <ProductModal
           initial={editing === 'new' ? null : editing}
           onClose={() => setEditing(null)}
-          onSave={(form) => {
-            if (editing === 'new') {
-              setProducts((list) => [...list, { ...form, id: uid('p') }]);
-              showToast('Produk ditambahkan');
-            } else {
-              setProducts((list) => list.map((p) => (p.id === editing.id ? { ...form, id: p.id } : p)));
-              showToast('Produk disimpan');
-            }
-            setEditing(null);
-          }}
+          onSave={async form=>{if(await mutate('products',editing==='new'?uid('p'):editing.id,form))setEditing(null)}}
         />
       )}
       {deleting && (
         <ConfirmModal
-          text={`Produk "${deleting.title}" dihapus dan aksesnya dicabut dari semua pembeli. File Akses-nya tetap ada.`}
+          text={`Produk "${deleting.title}" akan dihapus. Produk dengan riwayat pesanan atau pemilik hanya bisa disembunyikan.`}
           onCancel={() => setDeleting(null)}
           onConfirm={() => {
-            setProducts((list) => list.filter((p) => p.id !== deleting.id));
-            setUsers((list) => list.map((u) => ({ ...u, products: u.products.filter((id) => id !== deleting.id) })));
-            showToast('Produk dihapus');
+            mutate('products',deleting.id)
             setDeleting(null);
           }}
         />
@@ -389,17 +379,16 @@ function AccessModal({ initial, onSave, onClose }) {
     try {
       const next = { ...form };
       if (next.type === 'pdf' && pendingPdf) {
-        if (initial?.pdf?.fileId) await deletePdf(initial.pdf.fileId);
         next.pdf = await savePdf(pendingPdf);
       }
       if (next.type === 'template') {
         if (next.tutorial.kind === 'pdf' && pendingTutorialPdf) {
-          if (initial?.tutorial?.pdf?.fileId) await deletePdf(initial.tutorial.pdf.fileId);
           next.tutorial = { ...next.tutorial, pdf: await savePdf(pendingTutorialPdf) };
         }
       }
       if (next.type === 'video') next.videos = next.videos.filter((v) => v.title.trim() || v.url.trim());
-      onSave(next);
+      await onSave(next);
+    }catch(error){window.alert(error.message)
     } finally {
       setSaving(false);
     }
@@ -515,7 +504,7 @@ function AccessModal({ initial, onSave, onClose }) {
 }
 
 export function AccessPage() {
-  const { access, setAccess, products, setProducts, showToast } = useAdmin();
+  const { access,products, mutate } = useAdmin();
   const [query, setQuery] = useState('');
   const [type, setType] = useState('all');
   const [editing, setEditing] = useState(null);
@@ -588,27 +577,15 @@ export function AccessPage() {
         <AccessModal
           initial={editing === 'new' ? null : editing}
           onClose={() => setEditing(null)}
-          onSave={(item) => {
-            if (editing === 'new') {
-              setAccess((list) => [...list, { ...item, id: uid('a') }]);
-              showToast('File akses ditambahkan. Pasang ke produk di menu Produk & Harga.');
-            } else {
-              setAccess((list) => list.map((a) => (a.id === editing.id ? { ...item, id: a.id } : a)));
-              showToast('File akses disimpan');
-            }
-            setEditing(null);
-          }}
+          onSave={async item=>{if(await mutate('access',editing==='new'?uid('a'):editing.id,item))setEditing(null)}}
         />
       )}
       {deleting && (
         <ConfirmModal
-          text={`"${deleting.title}" dihapus${usedIn[deleting.id] ? ` dan dilepas dari produk ${usedIn[deleting.id].join(', ')}` : ''}. Member nggak bisa membukanya lagi.`}
+          text={`"${deleting.title}" dihapus${usedIn[deleting.id] ? ` masih dipakai. Lepaskan dahulu dari produk ${usedIn[deleting.id].join(', ')}` : ''}. Member nggak bisa membukanya lagi.`}
           onCancel={() => setDeleting(null)}
           onConfirm={() => {
-            [deleting.pdf, deleting.tutorial?.pdf].forEach((f) => f?.fileId && deletePdf(f.fileId));
-            setAccess((list) => list.filter((a) => a.id !== deleting.id));
-            setProducts((list) => list.map((p) => ({ ...p, accessIds: p.accessIds.filter((id) => id !== deleting.id) })));
-            showToast('File akses dihapus');
+            mutate('access',deleting.id)
             setDeleting(null);
           }}
         />

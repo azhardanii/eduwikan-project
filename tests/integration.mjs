@@ -1,0 +1,153 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { once } from 'node:events';
+import { execFileSync } from 'node:child_process';
+import { createServer } from 'node:http';
+const connection = new URL(process.env.TEST_DATABASE_URL);
+assert.equal(connection.hostname, '127.0.0.1');
+assert.equal(connection.searchParams.get('schema'), 'eduwikan');
+assert.equal(connection.pathname, '/eduwikan_test');
+Object.assign(process.env, {
+  DATABASE_URL: connection.href,
+  DIRECT_URL: connection.href,
+  ADMIN_EMAILS: 'admin@example.com',
+  VITE_SUPABASE_URL: 'https://auth.example.com',
+  VITE_SUPABASE_ANON_KEY: 'sb_publishable_test',
+  PAYMENTS_ENABLED: 'true',
+  MAYAR_SANDBOX: 'true',
+  NODE_ENV: 'test',
+  MAYAR_API_KEY: 'test-key',
+  MAYAR_USER_ID: 'merchant',
+  MAYAR_WEBHOOK_TOKEN: randomUUID(),
+});
+for (let n = 0; n < 2; n++) execFileSync('npm', ['run', 'db:setup'], { stdio: 'inherit' });
+execFileSync(
+  'node_modules/.bin/prisma',
+  [
+    'migrate',
+    'diff',
+    '--from-schema-datasource',
+    'prisma/schema.prisma',
+    '--to-schema-datamodel',
+    'prisma/schema.prisma',
+    '--exit-code',
+  ],
+  { stdio: 'inherit' },
+);
+const { db } = await import('../server/common.js');
+const { app } = await import('../server/app.js');
+const real = global.fetch;
+const users = { admin: randomUUID(), member: randomUUID(), invalid: randomUUID() };
+let paid = false,
+  amount = 42000;
+const paymentId = randomUUID();
+global.fetch = async (url, opts) => {
+  if (url === 'https://auth.example.com/auth/v1/user') {
+    const key = opts.headers.authorization.split(' ')[1];
+    if (!users[key]) return new Response('', { status: 401 });
+    const email = key + '@example.com';
+    return Response.json({
+      id: users[key],
+      email,
+      email_confirmed_at: 'today',
+      identities: [{ provider: 'google', identity_data: { email, email_verified: key !== 'invalid' } }],
+    });
+  }
+  if (url === 'https://api.mayar.io/hl/v1/payment/create') {
+    assert.equal(JSON.parse(opts.body).amount, 42000);
+    return Response.json({
+      data: { link: 'https://shop.myr.id/invoices/test', id: paymentId, transactionId: randomUUID() },
+    });
+  }
+  if (url === 'https://api.mayar.io/hl/v1/payment/' + paymentId)
+    return Response.json({
+      data: {
+        id: paymentId,
+        type: 'payment_request',
+        amount,
+        userId: 'merchant',
+        status: paid ? 'paid' : 'unpaid',
+      },
+    });
+  throw Error('Unexpected external call');
+};
+const server = createServer(app).listen(0, '127.0.0.1');
+await once(server, 'listening');
+const base = 'http://127.0.0.1:' + server.address().port;
+async function request(path, role, status = 200, method = 'GET', body) {
+  const response = await real(base + '/api/' + path, {
+    method,
+    headers: { ...(role && { Authorization: 'Bearer ' + role }), 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const data = await response.json();
+  assert.equal(response.status, status, path + ' ' + response.status + ' ' + data.error);
+  return data;
+}
+try {
+  for (const page of ['privacy-policy', 'terms-of-service'])
+    assert.match(await (await real(base + '/' + page)).text(), /halo@eduwikan.id/);
+  assert.equal((await request('products')).length, 3);
+  await request('member', null, 401);
+  await request('member', 'invalid', 403);
+  await request('admin', 'member', 403);
+  await request('member', 'member', 400, 'PATCH', { role: 'ADMIN' });
+  const admin = await request('admin', 'admin');
+  assert.equal(admin.access.length, 16);
+  assert.equal(admin.users.length, 2);
+  const fileId = randomUUID();
+  await request('admin/access/pdf1', 'admin', 200, 'PUT', {
+    type: 'pdf',
+    title: 'PDF',
+    pdf: { fileId, size: 1, name: 'file.pdf' },
+  });
+  await request('files/' + fileId, 'member', 403);
+  await request('admin/access/pdf1', 'admin', 200, 'DELETE');
+  const state = {
+    progress: { watchedVideos: ['v1'], usedFiles: [], learnedQuestions: [], checked: [] },
+    applications: [],
+  };
+  await request('member', 'member', 200, 'PATCH', { state, name: 'Anggota' });
+  assert.deepEqual((await request('member', 'member')).state, state);
+  assert.deepEqual((await request('member', 'admin')).state, {});
+  await request('checkout', 'member', 409, 'POST', { productId: 'career' });
+  const product = { ...admin.products[0], price: 42000, accessIds: ['career-tools'] };
+  await request('admin/products/live', 'member', 403, 'PUT', product);
+  await request('admin/products/live', 'admin', 200, 'PUT', product);
+  const member = admin.users.find((u) => u.role === 'member');
+  assert.equal((await request('member', 'member')).questions.length, 0);
+  await request('affiliate', 'member', 200, 'POST', { code: 'ABCDE', whatsapp: '08123456789' });
+  await request('admin/affiliates/' + member.id, 'admin', 200, 'PUT', { status: 'APPROVED' });
+  const body = { productId: 'live', amount: 1, mobile: '08123456789' };
+  await request('checkout', 'member', 200, 'POST', body);
+  await request('checkout', 'member', 200, 'POST', body);
+  assert.equal(await db.order.count(), 1);
+  const event = { event: 'payment.received', data: { productId: paymentId, merchantId: 'merchant' } };
+  const hook = 'mayar/webhook?token=' + process.env.MAYAR_WEBHOOK_TOKEN;
+  await request('mayar/webhook', null, 403, 'POST', event);
+  await request(hook, null, 200, 'POST', event);
+  assert.equal(await db.enrollment.count(), 0);
+  paid = true;
+  amount = 500;
+  await request(hook, null, 409, 'POST', event);
+  assert.equal(await db.enrollment.count(), 0);
+  amount = 42000;
+  await Promise.all([request(hook, null, 200, 'POST', event), request(hook, null, 200, 'POST', event)]);
+  assert.equal(await db.enrollment.count(), 1);
+  assert.equal((await request('member', 'member')).questions.length, 32);
+  if (process.env.BROWSER_TEST === '1') await (await import('./browser.mjs')).default(base, users);
+  await request('admin/users/' + member.id, 'admin', 200, 'PUT', {
+    ...member,
+    previous: ['live'],
+    products: [],
+  });
+  await request(hook, null, 200, 'POST', event);
+  assert.equal((await request('member', 'member')).questions.length, 0);
+  await request('admin/users/' + member.id, 'admin', 200, 'PUT', { ...member, active: false, previous: [] });
+  await request('member', 'member', 403);
+  console.log('Integration OK');
+} finally {
+  server.close();
+  await db.$disconnect();
+  global.fetch = real;
+}

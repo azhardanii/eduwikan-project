@@ -1,3 +1,4 @@
+import {api} from '../session'
 import { useMemo, useState } from 'react';
 import {
   Activity,
@@ -24,8 +25,8 @@ import {
 } from 'lucide-react';
 import {
   ACTIVITY_TYPES,
-  ADMIN_ACTIVITY,
-  INTERVIEW_QUESTIONS,
+
+
   PAYMENT_STATUS,
   formatRupiah,
 } from '../../data/appData';
@@ -120,7 +121,7 @@ export function ConfirmModal({ text, onCancel, onConfirm, label = 'Hapus' }) {
 /* ------------------------------ Overview ----------------------------- */
 
 export function OverviewPage() {
-  const { users, navigate, access, products, orders } = useAdmin();
+  const { users, navigate, access, products, orders,activities,questionsCount } = useAdmin();
   const paid = orders.filter((o) => o.status === 'paid');
   const owners = (id) => users.filter((u) => u.products.includes(id)).length;
   const stats = [
@@ -129,11 +130,11 @@ export function OverviewPage() {
     [Receipt, paid.length, 'Pembayaran Lunas'],
     [Wallet, formatRupiah(paid.reduce((n, o) => n + o.amount, 0)), 'Total Pemasukan'],
     ...products.slice(0, 3).map((p) => [UserCheck, owners(p.id), `Pemilik ${p.short}`]),
-    [Zap, users.filter((u) => /menit|jam/.test(u.lastActive) || /^[1-7] hari/.test(u.lastActive)).length, 'Aktif 7 Hari Terakhir'],
+    [Zap, users.filter((u) => u.lastSeen && Date.now()-Date.parse(u.lastSeen)<604800000).length, 'Aktif 7 Hari Terakhir'],
     [UserX, users.filter((u) => !u.active).length, 'Akun Dinonaktifkan'],
     [FileText, access.length, 'File Akses'],
     [BookOpen, products.length, 'Produk'],
-    [MessageSquareText, INTERVIEW_QUESTIONS.length, 'Pertanyaan Interview'],
+    [MessageSquareText, questionsCount, 'Pertanyaan Interview'],
   ];
   return (
     <>
@@ -154,7 +155,7 @@ export function OverviewPage() {
             <button type="button" onClick={() => navigate('/admin/users')} className="font-semibold text-ew-ink hover:underline">Kelola</button>
           </div>
           <ul className="mt-3 divide-y divide-ew-line">
-            {users.map((u) => (
+            {users.slice(0,6).map((u) => (
               <li key={u.id} className="flex items-center justify-between gap-3 py-3">
                 <span className="min-w-0">
                   <span className="block font-semibold text-ew-ink">{u.name}</span>
@@ -171,7 +172,7 @@ export function OverviewPage() {
             <button type="button" onClick={() => navigate('/admin/activity')} className="font-semibold text-ew-ink hover:underline">Semua</button>
           </div>
           <ul className="mt-4 space-y-3">
-            {ADMIN_ACTIVITY.map((a, i) => (
+            {activities.slice(0,8).map((a, i) => (
               <li key={i}>
                 <p className="text-[15px] text-ew-ink">
                   <span className="font-semibold">{a.user}</span> {a.action.charAt(0).toLowerCase() + a.action.slice(1)}{a.detail && `: ${a.detail}`}
@@ -189,7 +190,7 @@ export function OverviewPage() {
 /* ------------------------------- Users ------------------------------- */
 
 function UserModal({ initial, onSave, onClose }) {
-  const { products } = useAdmin();
+  const { products,owner } = useAdmin();
   const [form, setForm] = useState(initial || { name: '', email: '', role: 'member', products: [] });
   const toggle = (id) => setForm((f) => ({ ...f, products: f.products.includes(id) ? f.products.filter((x) => x !== id) : [...f.products, id] }));
   return (
@@ -210,7 +211,7 @@ function UserModal({ initial, onSave, onClose }) {
         <label className="block text-sm font-semibold text-ew-ink">Gmail
           <input required type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className={`${inputCls} mt-1.5`} disabled={!!initial} />
         </label>
-        {!initial?.isSelf && (
+        {owner && !initial?.isSelf && (
           <label className="block text-sm font-semibold text-ew-ink">Role
             <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })} className={`${inputCls} mt-1.5`}>
               <option value="member">Member</option>
@@ -236,11 +237,11 @@ function UserModal({ initial, onSave, onClose }) {
 }
 
 export function UsersPage() {
-  const { users, setUsers, products, showToast } = useAdmin();
+  const { users,mutate,products } = useAdmin();
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
   const [editing, setEditing] = useState(null);
-  const [deleting, setDeleting] = useState(null);
+
 
   const q = query.trim().toLowerCase();
   const rows = users
@@ -253,19 +254,17 @@ export function UsersPage() {
       admin: u.role === 'admin',
     })[filter]);
 
-  const update = (id, patch) => setUsers((list) => list.map((u) => (u.id === id ? { ...u, ...patch } : u)));
+  const update=(u,patch)=>mutate('users',u.id,{...u,...patch,previous:u.products})
   const toggleProduct = (u, pid) => {
     const has = u.products.includes(pid);
-    update(u.id, { products: has ? u.products.filter((x) => x !== pid) : [...u.products, pid] });
-    showToast(`Akses ${products.find((p) => p.id === pid)?.short} ${has ? 'dicabut dari' : 'dibuka untuk'} ${u.name}`);
+    update(u, { products: has ? u.products.filter((x) => x !== pid) : [...u.products, pid] });
   };
 
   return (
     <>
       <Title
         title="Kelola Pengguna"
-        subtitle="Tambah, edit, nonaktifkan pengguna, dan buka akses produk secara manual. Akses yang dibuka atau dicabut di sini langsung berlaku di dashboard member (akun demo: Nadia Putri)."
-        action={<YellowBtn onClick={() => setEditing('new')}><UserPlus className="h-4 w-4" /> Tambah Pengguna</YellowBtn>}
+        subtitle="Pengguna muncul setelah login Google pertama. Kelola akses produk dan status akun."
       />
       <div className="mb-5 flex flex-col gap-3 sm:flex-row">
         <SearchBox value={query} onChange={setQuery} placeholder="Cari nama atau email..." />
@@ -324,11 +323,10 @@ export function UsersPage() {
                     <>
                       <IconBtn
                         label={u.active ? `Nonaktifkan ${u.name}` : `Aktifkan ${u.name}`}
-                        onClick={() => { update(u.id, { active: !u.active }); showToast(`${u.name} ${u.active ? 'dinonaktifkan' : 'diaktifkan lagi'}`); }}
+                        onClick={() => { update(u, { active: !u.active }); }}
                       >
                         {u.active ? <Ban className="h-4 w-4" /> : <CircleCheck className="h-4 w-4" />}
                       </IconBtn>
-                      <IconBtn danger label={`Hapus ${u.name}`} onClick={() => setDeleting(u)}><Trash2 className="h-4 w-4" /></IconBtn>
                     </>
                   )}
                 </td>
@@ -341,29 +339,9 @@ export function UsersPage() {
 
       {editing && (
         <UserModal
-          initial={editing === 'new' ? null : editing}
+          initial={editing}
           onClose={() => setEditing(null)}
-          onSave={(form) => {
-            if (editing === 'new') {
-              if (users.some((u) => u.email.toLowerCase() === form.email.toLowerCase())) {
-                showToast('Email itu udah terdaftar');
-                return;
-              }
-              setUsers((list) => [{ ...form, id: `u${Date.now()}`, lastActive: 'Belum login', active: true, joinedAt: 'Hari ini' }, ...list]);
-              showToast('Pengguna ditambahkan');
-            } else {
-              update(editing.id, form);
-              showToast('Perubahan disimpan');
-            }
-            setEditing(null);
-          }}
-        />
-      )}
-      {deleting && (
-        <ConfirmModal
-          text={`Akun ${deleting.name} (${deleting.email}) dan semua aksesnya bakal dihapus.`}
-          onCancel={() => setDeleting(null)}
-          onConfirm={() => { setUsers((list) => list.filter((u) => u.id !== deleting.id)); showToast('Pengguna dihapus'); setDeleting(null); }}
+          onSave={async form=>{if(await update(editing,form))setEditing(null)}}
         />
       )}
     </>
@@ -373,7 +351,7 @@ export function UsersPage() {
 /* ----------------------------- Payments ------------------------------ */
 
 export function PaymentsPage() {
-  const { orders, products } = useAdmin();
+  const { orders, products,showToast } = useAdmin();
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState('all');
   const q = query.trim().toLowerCase();
@@ -381,7 +359,7 @@ export function PaymentsPage() {
   const total = rows.filter((o) => o.status === 'paid').reduce((n, o) => n + o.amount, 0);
   return (
     <>
-      <Title title="Pembayaran" subtitle="Semua tagihan checkout Mayar. Order lunas otomatis membuka akses produk, dan membuat akun baru kalau Gmail pembelinya belum terdaftar." />
+      <Title title="Pembayaran" subtitle="Semua tagihan checkout Mayar. Akses terbuka setelah verifikasi server." />
       <div className="mb-5 flex flex-col gap-3 sm:flex-row">
         <SearchBox value={query} onChange={setQuery} placeholder="Cari nama pembeli atau ID order..." />
         <select value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Filter status" className={`${inputCls} sm:w-52`}>
@@ -410,7 +388,7 @@ export function PaymentsPage() {
                   <td className="px-4 py-3 text-ew-ink">{p.emoji} {p.short}</td>
                   <td className="px-4 py-3 font-bold text-ew-ink">{formatRupiah(o.amount)}</td>
                   <td className="px-4 py-3 text-ew-ink">{o.method}</td>
-                  <td className="px-4 py-3"><span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${s.className}`}>{s.label}</span></td>
+                  <td className="px-4 py-3"><span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${s.className}`}>{s.label}</span>{o.status==='pending'&&<button className="ml-2 underline" onClick={async()=>{try{await api('/orders/'+o.id+'/check','POST');location.reload()}catch(e){showToast(e.message)}}}>Cek Mayar</button>}</td>
                 </tr>
               );
             })}
@@ -429,7 +407,8 @@ export function PaymentsPage() {
 
 export function ActivityPage() {
   const [type, setType] = useState('all');
-  const rows = useMemo(() => ADMIN_ACTIVITY.filter((a) => type === 'all' || a.type === type), [type]);
+  const {activities}=useAdmin()
+  const rows = useMemo(() => activities.filter((a) => type === 'all' || a.type === type), [type,activities]);
   return (
     <>
       <Title
