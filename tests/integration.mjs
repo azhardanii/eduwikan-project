@@ -14,10 +14,11 @@ Object.assign(process.env, {
   VITE_SUPABASE_URL: 'https://auth.example.com',
   VITE_SUPABASE_ANON_KEY: 'sb_publishable_test',
   PAYMENTS_ENABLED: 'true',
-  MAYAR_SANDBOX: 'true',
-  NODE_ENV: 'test',
+  MAYAR_SANDBOX: 'false',
+  APP_ORIGIN: 'https://app.eduwikan.id',
+  NODE_ENV: 'production',
   MAYAR_API_KEY: 'test-key',
-  MAYAR_USER_ID: 'merchant',
+  MAYAR_USER_ID: randomUUID(),
   MAYAR_WEBHOOK_TOKEN: randomUUID(),
 });
 for (let n = 0; n < 2; n++) execFileSync('npm', ['run', 'db:setup'], { stdio: 'inherit' });
@@ -41,6 +42,8 @@ const users = { admin: randomUUID(), member: randomUUID(), invalid: randomUUID()
 let paid = false,
   amount = 42000;
 const paymentId = randomUUID();
+let createCalls = 0;
+let detailStatus = 200;
 global.fetch = async (url, opts) => {
   if (url === 'https://auth.example.com/auth/v1/user') {
     const key = opts.headers.authorization.split(' ')[1];
@@ -53,22 +56,46 @@ global.fetch = async (url, opts) => {
       identities: [{ provider: 'google', identity_data: { email, email_verified: key !== 'invalid' } }],
     });
   }
-  if (url === 'https://api.mayar.io/hl/v1/payment/create') {
-    assert.equal(JSON.parse(opts.body).amount, 42000);
+  const provider = 'https://api.mayar.id';
+  assert.equal(opts.headers.Authorization, 'Bearer test-key');
+  if (url === provider + '/hl/v2/payments/create') {
+    assert.equal(opts.method, 'POST');
+    const input = JSON.parse(opts.body);
+    assert.equal(input.amount, 42000);
+    createCalls++;
+    if (createCalls === 1) {
+      assert.equal(new URL(input.redirectUrl).origin, process.env.APP_ORIGIN);
+      return Response.json(
+        { statusCode: 400, messages: 'redirectUrl is not supported on payment requests and was not saved' },
+        { status: 400 },
+      );
+    } else {
+      assert.equal(input.redirectUrl, undefined);
+    }
     return Response.json({
-      data: { link: 'https://shop.myr.id/invoices/test', id: paymentId, transactionId: randomUUID() },
+      statusCode: 200,
+      messages: 'success',
+      data: {
+        link: 'https://shop.myr.id/pl/test',
+        id: paymentId,
+        transactionId: randomUUID(),
+      },
     });
   }
-  if (url === 'https://api.mayar.io/hl/v1/payment/' + paymentId)
+  if (url === provider + '/hl/v2/payments/' + paymentId) {
+    assert.equal(opts.method, 'GET');
     return Response.json({
+      statusCode: detailStatus,
+      messages: detailStatus === 200 ? 'success' : 'failed',
       data: {
         id: paymentId,
         type: 'payment_request',
         amount,
-        userId: 'merchant',
+        userId: process.env.MAYAR_USER_ID,
         status: paid ? 'paid' : 'unpaid',
       },
     });
+  }
   throw Error('Unexpected external call');
 };
 const server = createServer(app).listen(0, '127.0.0.1');
@@ -99,7 +126,12 @@ try {
     const html = await publicHtml('/' + page);
     assert.match(html, /halo@eduwikan.id/);
     if (page === 'privacy-policy') {
-      for (const section of ['Data dari Google', 'Bagaimana data dilindungi?', 'Penyimpanan dan hakmu', 'penghapusan'])
+      for (const section of [
+        'Data dari Google',
+        'Bagaimana data dilindungi?',
+        'Penyimpanan dan hakmu',
+        'penghapusan',
+      ])
         assert.ok(html.includes(section), section);
     }
   }
@@ -109,6 +141,12 @@ try {
   await request('admin', 'member', 403);
   await request('member', 'member', 400, 'PATCH', { role: 'ADMIN' });
   const admin = await request('admin', 'admin');
+  assert.deepEqual(admin.paymentIssues, []);
+  process.env.MAYAR_SANDBOX = 'true';
+  assert.equal((await request('member', 'member')).canPay, false);
+  assert.deepEqual((await request('admin', 'admin')).paymentIssues, ['Set MAYAR_SANDBOX=false']);
+  await request('checkout', 'member', 503, 'POST', { productId: 'career' });
+  process.env.MAYAR_SANDBOX = 'false';
   assert.equal(admin.access.length, 16);
   assert.equal(admin.users.length, 2);
   const fileId = randomUUID();
@@ -135,15 +173,24 @@ try {
   await request('affiliate', 'member', 200, 'POST', { code: 'ABCDE', whatsapp: '08123456789' });
   await request('admin/affiliates/' + member.id, 'admin', 200, 'PUT', { status: 'APPROVED' });
   const body = { productId: 'live', amount: 1, mobile: '08123456789' };
+  if (process.env.BROWSER_TEST === '1') await (await import('./browser.mjs')).default(base, users);
   await request('checkout', 'member', 200, 'POST', body);
   await request('checkout', 'member', 200, 'POST', body);
+  assert.equal(createCalls, 2);
   assert.equal(await db.order.count(), 1);
-  const event = { event: 'payment.received', data: { productId: paymentId, merchantId: 'merchant' } };
+  const event = {
+    event: 'payment.received',
+    data: { productId: paymentId, merchantId: process.env.MAYAR_USER_ID },
+  };
   const hook = 'mayar/webhook?token=' + process.env.MAYAR_WEBHOOK_TOKEN;
   await request('mayar/webhook', null, 403, 'POST', event);
   await request(hook, null, 200, 'POST', event);
   assert.equal(await db.enrollment.count(), 0);
   paid = true;
+  detailStatus = 500;
+  await request(hook, null, 502, 'POST', event);
+  assert.equal((await db.order.findFirst()).status, 'PENDING');
+  detailStatus = 200;
   amount = 500;
   await request(hook, null, 409, 'POST', event);
   assert.equal(await db.enrollment.count(), 0);
@@ -151,7 +198,8 @@ try {
   await Promise.all([request(hook, null, 200, 'POST', event), request(hook, null, 200, 'POST', event)]);
   assert.equal(await db.enrollment.count(), 1);
   assert.equal((await request('member', 'member')).questions.length, 32);
-  if (process.env.BROWSER_TEST === '1') await (await import('./browser.mjs')).default(base, users);
+  await request('checkout', 'member', 409, 'POST', body);
+  assert.equal(await db.order.count(), 1);
   await request('admin/users/' + member.id, 'admin', 200, 'PUT', {
     ...member,
     previous: ['live'],

@@ -1,28 +1,52 @@
 import { timingSafeEqual } from 'node:crypto';
 import { db, env, check, id, mobile, audit } from './common.js';
 import { ready, withMaterials } from './catalog.js';
-const sandbox = env.MAYAR_SANDBOX !== 'false';
-const base = sandbox ? 'https://api.mayar.io' : 'https://api.mayar.id';
+import { z } from 'zod';
+const base = 'https://api.mayar.id/hl/v2/payments/';
+const origins = ['https://app.eduwikan.id', 'https://eduwikan.id'];
+const origin = env.APP_ORIGIN?.replace(/\/$/, '');
+export function paymentIssues() {
+  const issues = [];
+  if (env.PAYMENTS_ENABLED !== 'true') issues.push('Set PAYMENTS_ENABLED=true');
+  if (env.MAYAR_SANDBOX !== 'false') issues.push('Set MAYAR_SANDBOX=false');
+  if (!origins.includes(origin)) issues.push('Periksa APP_ORIGIN untuk domain Eduwikan');
+  if (!env.MAYAR_API_KEY?.trim()) issues.push('Isi MAYAR_API_KEY dengan akses Read & Write');
+  if (!z.uuid().safeParse(env.MAYAR_USER_ID).success) issues.push('Periksa MAYAR_USER_ID');
+  if (!(env.MAYAR_WEBHOOK_TOKEN?.trim().length >= 32))
+    issues.push('Isi MAYAR_WEBHOOK_TOKEN minimal 32 karakter');
+  return issues;
+}
 export function enabled() {
-  return (
-    env.PAYMENTS_ENABLED === 'true' &&
-    !!env.MAYAR_API_KEY &&
-    !!env.MAYAR_USER_ID &&
-    env.MAYAR_WEBHOOK_TOKEN?.length >= 32 &&
-    (!sandbox || env.NODE_ENV !== 'production')
-  );
+  return paymentIssues().length === 0;
 }
 async function mayar(path, body) {
-  const response = await fetch(base + '/hl/v1/payment/' + path, {
+  const response = await fetch(base + path, {
     method: body ? 'POST' : 'GET',
     redirect: 'error',
     signal: AbortSignal.timeout(12000),
     headers: { Authorization: 'Bearer ' + env.MAYAR_API_KEY, 'Content-Type': 'application/json' },
     body: body && JSON.stringify(body),
   });
-  check(response.ok, 502, 'Mayar belum dapat memproses permintaan. Coba lagi nanti.');
-  const { data } = await response.json();
-  check(data?.id, 502, 'Data Mayar tidak lengkap');
+  const result = await response.json().catch(() => null);
+  // Only retry the documented rejection that explicitly confirms no redirect was saved.
+  if (
+    body?.redirectUrl &&
+    response.status === 400 &&
+    result?.statusCode === 400 &&
+    result.messages === 'redirectUrl is not supported on payment requests and was not saved'
+  ) {
+    return mayar(path, { ...body, redirectUrl: undefined });
+  }
+  check(
+    response.ok &&
+      Number.isInteger(result?.statusCode) &&
+      result.statusCode >= 200 &&
+      result.statusCode < 300,
+    502,
+    'Mayar belum dapat memproses permintaan. Periksa status tagihan sebelum mencoba lagi.',
+  );
+  const { data } = result;
+  check(z.uuid().safeParse(data?.id).success, 502, 'ID pembayaran Mayar tidak valid.');
   return data;
 }
 export async function checkout(req, res) {
@@ -81,19 +105,28 @@ export async function checkout(req, res) {
       amount: order.total,
       expiredAt: expiresAt.toISOString(),
       description: product.title + ' · ' + order.id,
-      redirectUrl: (env.APP_ORIGIN || 'https://eduwikan.id') + '/dashboard/produk?order=' + order.id,
+      redirectUrl: origin + '/dashboard/produk?order=' + order.id,
     });
+    check(
+      z.uuid().safeParse(data.transactionId).success && URL.canParse(data.link),
+      502,
+      'Data tagihan Mayar tidak lengkap.',
+    );
     const link = new URL(data.link);
     check(
-      link.protocol === 'https:' && /(^|\.)(myr\.id|mayar\.id|mayar\.io|myr\.io)$/.test(link.hostname),
+      link.protocol === 'https:' &&
+        !link.username &&
+        !link.password &&
+        !link.port &&
+        /(^|\.)(myr\.id|mayar\.id)$/.test(link.hostname),
       502,
-      'URL Mayar tidak valid',
+      'Domain checkout tidak sesuai mode Mayar. Hubungi admin.',
     );
     await db.order.update({
       where: { id: order.id },
       data: {
         mayarId: data.id,
-        transactionId: data.transactionId || data.transaction_id,
+        transactionId: data.transactionId,
         paymentUrl: link.href,
       },
     });
@@ -116,12 +149,12 @@ export async function reconcile(order) {
       });
     return;
   }
-  check(env.MAYAR_API_KEY && env.MAYAR_USER_ID, 503);
+  check(env.MAYAR_SANDBOX === 'false' && env.MAYAR_API_KEY && env.MAYAR_USER_ID, 503);
   const data = await mayar(encodeURIComponent(order.mayarId));
   check(
     data.id === order.mayarId &&
       data.userId === env.MAYAR_USER_ID &&
-      Number(data.amount) === order.total &&
+      data.amount === order.total &&
       data.type === 'payment_request',
     409,
     'Data pembayaran tidak cocok.',

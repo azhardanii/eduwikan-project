@@ -76,14 +76,14 @@ export function BillingModal({ product, onClose }) {
                 </label>
                 <p className="text-sm">
                   Nama, email, nomor HP, dan rincian pesanan diteruskan ke Mayar. Periksa total akhir di
-                  halaman pembayaran.
+                  halaman pembayaran. Setelah membayar, kembali ke Produk & Pembelian untuk melihat status.
                 </p>
                 <button className="w-full rounded-xl bg-ew-yellow p-3 font-bold" disabled={busy}>
                   {busy ? 'Memeriksa…' : 'Lanjut ke Mayar'}
                 </button>
               </>
             ) : (
-              <p>Pembelian belum dibuka untuk produk ini.</p>
+              <p>{product.ready ? 'Pembayaran sedang tidak tersedia.' : 'Produk belum siap dijual.'}</p>
             )}
           </>
         )}

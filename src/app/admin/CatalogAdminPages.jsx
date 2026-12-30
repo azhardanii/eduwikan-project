@@ -218,7 +218,7 @@ function ProductModal({ initial, onSave, onClose }) {
 }
 
 export function ProductsPage() {
-  const { products, access, users, mutate, canPay } = useAdmin();
+  const { products, access, users, mutate, canPay, paymentIssues } = useAdmin();
   const [editing, setEditing] = useState(null);
   const [deleting, setDeleting] = useState(null);
 
@@ -229,6 +229,14 @@ export function ProductsPage() {
         subtitle="Produk yang dijual. Tiap produk memilih File Akses mana saja yang didapat pembelinya."
         action={<YellowBtn onClick={() => setEditing('new')}><Plus className="h-4 w-4" /> Tambah Produk</YellowBtn>}
       />
+      {!canPay && paymentIssues?.length > 0 && (
+        <div className="mb-4 rounded-xl bg-amber-100 p-4 text-sm">
+          <strong>Checkout Mayar belum aktif. Periksa variabel Runtime aplikasi di Coolify.</strong>
+          <ul className="mt-2 list-disc pl-5">
+            {paymentIssues.map((issue) => <li key={issue}>{issue}</li>)}
+          </ul>
+        </div>
+      )}
       <div className="grid gap-5 lg:grid-cols-2 xl:grid-cols-3">
         {products.map((p) => {
           const items = p.accessIds.map((id) => access.find((a) => a.id === id)).filter(Boolean);

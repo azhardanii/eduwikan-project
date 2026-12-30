@@ -41,7 +41,8 @@ export function YellowButton({ children, className = '', ...props }) {
 
 /** Yellow strip shown above every page of a product the member hasn't bought. */
 export function LockedBanner({ product }) {
-  const { openBilling } = useMember();
+  const { openBilling, canPay } = useMember();
+  const available = canPay && product.ready;
   return (
     <div className="mb-6 flex flex-col gap-4 rounded-2xl border border-amber-200 bg-amber-50/80 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
       <div className="flex items-center gap-4">
@@ -50,23 +51,26 @@ export function LockedBanner({ product }) {
         </span>
         <div>
           <p className="font-bold text-ew-ink">{product.title} masih kekunci</p>
-          <p className="text-sm text-ew-muted">Beli sekali, semua isinya langsung kebuka di akun ini.</p>
+          <p className="text-sm text-ew-muted">
+            {available ? 'Beli sekali untuk membuka semua materi di akun ini.' : 'Pembelian belum tersedia.'}
+          </p>
         </div>
       </div>
-      <button
+      {available && <button
         type="button"
         onClick={() => openBilling(product)}
         className="inline-flex items-center justify-center gap-2 rounded-xl bg-ew-navy px-5 py-3 text-[15px] font-bold text-white hover:bg-ew-navy-deep"
       >
         <ShoppingBag className="h-4 w-4" /> Beli {formatRupiah(product.price)}
-      </button>
+      </button>}
     </div>
   );
 }
 
 /** Replaces page content when the member doesn't own the product. */
 export function LockedPanel({ product }) {
-  const { openBilling } = useMember();
+  const { openBilling, canPay } = useMember();
+  const available = canPay && product.ready;
   return (
     <div className="rounded-2xl border border-dashed border-ew-line bg-white px-6 py-14 text-center">
       <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-ew-navy text-ew-yellow">
@@ -74,12 +78,12 @@ export function LockedPanel({ product }) {
       </span>
       <p className="mt-5 text-xl font-bold text-ew-ink">Bagian ini buat pemilik {product.title}</p>
       <p className="mx-auto mt-2 max-w-[440px] text-ew-muted">
-        Begitu pembayaranmu masuk, halaman ini otomatis kebuka. Nggak perlu nunggu admin.
+        {available ? 'Akses terbuka otomatis setelah pembayaran terverifikasi.' : 'Cek produk lain yang tersedia di katalog.'}
       </p>
       <div className="mt-6 flex flex-wrap justify-center gap-3">
-        <YellowButton onClick={() => openBilling(product)}>
+        {available && <YellowButton onClick={() => openBilling(product)}>
           <ShoppingBag className="h-4 w-4" /> Beli {formatRupiah(product.price)}
-        </YellowButton>
+        </YellowButton>}
         <a {...linkProps('/dashboard/produk')} className="rounded-xl border border-ew-line px-5 py-3 text-[15px] font-semibold text-ew-ink hover:bg-ew-bg">
           Lihat Semua Produk
         </a>

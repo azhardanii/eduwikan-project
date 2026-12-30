@@ -34,10 +34,11 @@ export default async function (base, users) {
     });
     await page.goto(base + '/admin');
     await page.waitForURL(base + '/login', { timeout: 4000 });
-    await page.goto(base + '/login?buy=career');
+    await page.goto(base + '/login?buy=live');
     await page.getByText('Login with Google').click({ timeout: 5000 });
     await page.waitForURL(base + '/dashboard', { timeout: 7000 });
     await page.getByRole('dialog').waitFor({ timeout: 3000 });
+    await page.getByRole('button', { name: 'Lanjut ke Mayar' }).waitFor({ timeout: 3000 });
     console.log('PKCE OK');
     await page.evaluate(() => localStorage.clear());
     for (let [key, paths] of Object.entries({

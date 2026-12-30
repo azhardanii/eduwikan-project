@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { audit, check, db, mobile, title, id } from './common.js';
 import { ready, withMaterials } from './catalog.js';
 import { INTERVIEW_QUESTIONS } from './questions.js';
-import { enabled } from './payments.js';
+import { enabled, paymentIssues } from './payments.js';
 const date = (d) =>
   d?.toLocaleString('id-ID', { timeZone: 'Asia/Jakarta', dateStyle: 'medium', timeStyle: 'short' }) || '—';
 const grants = { where: { revokedAt: null }, select: { productId: true } };
@@ -120,6 +120,7 @@ export async function dashboard(req, res) {
       },
     });
     result.owner = req.owner;
+    result.paymentIssues = paymentIssues();
   } else if (me.affiliate) {
     result.referrals = await db.order.count({ where: { affiliateId: userId, status: 'PAID' } });
   }
