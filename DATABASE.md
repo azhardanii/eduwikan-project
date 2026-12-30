@@ -56,7 +56,7 @@ Mayar menghitung dan membayar komisi. Eduwikan menyimpan pengajuan, kode referra
 1. Member mendaftar di Mayar lewat link undangan (`MAYAR_AFFILIATE_INVITE_URL` di `src/data/appData.js`), lalu mengirim formulir di menu Affiliate. Affiliate menempel satu link affiliate Mayar dari produk mana saja. Kode `?ma=` di link itu sama untuk semua produk, jadi server membuat link produk lain sendiri. Link boleh menyusul setelah pengajuan.
 2. Admin menerima akun itu di Mayar, lalu menekan Setujui di menu Affiliate. Tombolnya aktif setelah link tersimpan. Halaman checkout Mayar membaca affiliate dari parameter `?ma=`.
 3. Affiliate membagikan `/?reff=KODE`. Browser pembeli menyimpan kode selama 30 hari dan kode terakhir menggantikan yang lama. Link lama `/?ref=KODE` tetap berlaku.
-4. Pembeli rujukan membayar di halaman produk Mayar lewat link affiliate. Pembeli tanpa rujukan tetap memakai checkout di aplikasi. Pembelian dengan link sendiri memakai checkout biasa dan tidak dihitung.
+4. Pembeli rujukan membayar di popup Eduwikan yang menampilkan checkout Mayar dari link affiliate, dengan mode embed Mayar. Status diperiksa otomatis selama popup terbuka. E-wallet bisa dibayar lewat tombol tab baru. Pembeli tanpa rujukan tetap memakai checkout di aplikasi. Pembelian dengan link sendiri memakai checkout biasa dan tidak dihitung.
 
 Setelah webhook `payment.received` datang, server membaca ulang transaksi dari Mayar, memeriksa merchant dan produk, lalu membuka akses untuk akun dengan email yang sama. Jika webhook hilang, pemeriksaan status dan antrean dua menit mencari transaksi di riwayat Mayar.
 

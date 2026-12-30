@@ -12,7 +12,7 @@ const documents = {
     ],
     [
       'Pesanan dan pembayaran',
-      'Saat kamu membuat tagihan, kami menyimpan nomor HP di profil agar terisi otomatis pada checkout berikutnya. Kamu bisa mengubah atau menghapusnya di Profil Saya. Kami meneruskan nama, email, nomor HP, deskripsi pesanan, dan jumlah tagihan kepada penyedia layanan pembayaran untuk memproses pembayaran. Kami menyimpan referensi, nominal, waktu, dan status transaksi untuk memverifikasi pembelian, membuka akses, dan membantu menangani keluhan. Pembelian lewat tautan affiliate dibayar di halaman Mayar. Mayar menerima data yang kamu isi di sana dan mengirimkan nama, email, serta status pembayaran kepada kami. Masukkan PIN atau kode otorisasi hanya di aplikasi resmi penyedia pembayaran.',
+      'Saat kamu membuat tagihan, kami menyimpan nomor HP di profil agar terisi otomatis pada checkout berikutnya. Kamu bisa mengubah atau menghapusnya di Profil Saya. Kami meneruskan nama, email, nomor HP, deskripsi pesanan, dan jumlah tagihan kepada penyedia layanan pembayaran untuk memproses pembayaran. Kami menyimpan referensi, nominal, waktu, dan status transaksi untuk memverifikasi pembelian, membuka akses, dan membantu menangani keluhan. Pembelian lewat tautan affiliate dibayar di formulir Mayar yang tampil di Eduwikan. Mayar menerima data yang kamu isi di sana dan mengirimkan nama, email, serta status pembayaran kepada kami. Masukkan PIN atau kode otorisasi hanya di aplikasi resmi penyedia pembayaran.',
     ],
     [
       'Sesi dan aktivitas',

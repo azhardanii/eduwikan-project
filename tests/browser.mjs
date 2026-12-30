@@ -102,6 +102,15 @@ async function affiliateScreens(page, base, users, capture) {
     order = partner;
     return route.fulfill({ json: partner });
   });
+  await page.route('https://store.myr.id/**', (route) =>
+    route.fulfill({
+      contentType: 'text/html',
+      body: `<p id="p"></p><script>addEventListener('message', (e) => {
+        if (e.data.target === 'mayar-checkout-embed')
+          p.textContent = 'Kode ' + new URLSearchParams(location.search).get('ma') + ', mode ' + e.data.data.layoutMode;
+      })</script>`,
+    }),
+  );
   await page.route('**/api/orders/*/check', (route) => route.fulfill({ json: { ok: true } }));
   await page.goto(base + '/dashboard?buy=' + product.id);
   const pay = page.getByRole('button', { name: 'Lanjut ke pembayaran' });
@@ -109,9 +118,14 @@ async function affiliateScreens(page, base, users, capture) {
   assert.equal(query.get('ref'), 'DEWI1');
   await shots('partner-confirm');
   await pay.click();
-  const open = page.getByRole('link', { name: 'Buka halaman pembayaran' });
+  const open = page.getByRole('link', { name: 'Buka di tab baru' });
   assert.equal(await open.getAttribute('href'), partner.action);
+  const checkout = page.frameLocator('iframe[title="Pembayaran Mayar"]');
+  await checkout.getByText('Kode dewi1, mode SIMPLE').waitFor();
   await shots('partner-pay');
+  await page.getByRole('button', { name: 'Salin email' }).click();
+  const checked = page.waitForRequest('**/api/orders/*/check', { timeout: 15000 });
+  await checked;
   for (const path of ['member', 'affiliate', 'affiliate/link', 'checkout', 'payment-methods?*', 'orders/*/check'])
     await page.unroute('**/api/' + path);
 

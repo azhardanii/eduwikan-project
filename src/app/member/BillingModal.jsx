@@ -55,6 +55,91 @@ function Channel({ method, selected, select }) {
   );
 }
 
+/** Mayar's own checkout inside the dialog. The ?ma= code in src is what credits the affiliate. */
+function PartnerCheckout({ order, email, busy, cancel }) {
+  const frame = useRef(null);
+  const [loaded, setLoaded] = useState(false);
+  const [copied, setCopied] = useState('');
+  useEffect(() => {
+    const { origin } = new URL(order.action);
+    // Same message Mayar's embed script sends, without running their script on this page.
+    const simplify = () =>
+      frame.current?.contentWindow?.postMessage(
+        { target: 'mayar-checkout-embed', data: { layoutMode: 'SIMPLE' } },
+        origin,
+      );
+    const ready = (e) => {
+      if (e.origin === origin && e.data?.type === 'mayar-iframe-react-ready') simplify();
+    };
+    window.addEventListener('message', ready);
+    const timers = loaded ? [0, 800, 2500].map((ms) => setTimeout(simplify, ms)) : [];
+    return () => {
+      window.removeEventListener('message', ready);
+      timers.forEach(clearTimeout);
+    };
+  }, [order.action, loaded]);
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(email);
+      setCopied('Tersalin');
+    } catch {
+      setCopied('Salin manual');
+    }
+  }
+  return (
+    <div className="space-y-3 text-left text-sm leading-relaxed">
+      <div className="flex items-center justify-between gap-3 rounded-xl bg-amber-50 px-4 py-2">
+        <p className="min-w-0">
+          Isi dengan email ini supaya materi terbuka otomatis:
+          <strong className="block select-all break-all">{email}</strong>
+        </p>
+        <button
+          type="button"
+          onClick={copy}
+          className="inline-flex min-h-11 shrink-0 items-center gap-2 font-bold text-ew-navy"
+        >
+          <Copy size={15} aria-hidden="true" /> <span aria-live="polite">{copied || 'Salin email'}</span>
+        </button>
+      </div>
+      <div className="relative h-[max(360px,54dvh)] overflow-hidden rounded-xl border border-ew-line bg-[#f8f9fa] px-3">
+        {!loaded && (
+          <div className="absolute inset-0 grid place-items-center">
+            <Loading>Memuat halaman pembayaran…</Loading>
+          </div>
+        )}
+        <iframe
+          ref={frame}
+          src={order.action}
+          title="Pembayaran Mayar"
+          allow="clipboard-write; payment"
+          onLoad={() => setLoaded(true)}
+          className="relative h-full w-full"
+        />
+      </div>
+      <p className="text-ew-muted">
+        Membayar dengan e-wallet atau halaman di atas tidak tampil?{' '}
+        <a
+          href={order.action}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="font-semibold text-ew-navy underline underline-offset-4"
+        >
+          Buka di tab baru
+        </a>
+        . Setelah lunas, materi terbuka sendiri di sini.
+      </p>
+      <button
+        type="button"
+        disabled={busy}
+        onClick={cancel}
+        className="min-h-11 font-semibold underline underline-offset-4"
+      >
+        Batalkan pesanan yang belum dibayar
+      </button>
+    </div>
+  );
+}
+
 function Payment({ order, email, busy, check, cancel }) {
   const [copied, setCopied] = useState('');
   const [expired, setExpired] = useState(Date.parse(order.expiresAt) <= Date.now());
@@ -95,31 +180,7 @@ function Payment({ order, email, busy, check, cancel }) {
             </span>
           </div>
           {partner ? (
-            <div className="space-y-3 text-left text-sm leading-relaxed">
-              <a
-                href={order.action}
-                rel="noopener noreferrer"
-                target="_blank"
-                className="flex items-center justify-center gap-2 rounded-xl bg-ew-navy p-3.5 text-base font-bold text-white"
-              >
-                Buka halaman pembayaran <ExternalLink size={17} aria-hidden="true" />
-              </a>
-              <p>
-                Pakai email <strong className="break-all">{email}</strong> saat membayar. Setelah lunas, kembali ke sini
-                dan materi akan terbuka.
-              </p>
-              <p className="text-ew-muted">
-                Terlanjur memakai email lain? Hubungi admin dan sertakan bukti pembayaran.
-              </p>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={cancel}
-                className="min-h-11 font-semibold underline underline-offset-4"
-              >
-                Batalkan pesanan yang belum dibayar
-              </button>
-            </div>
+            <PartnerCheckout order={order} email={email} busy={busy} cancel={cancel} />
           ) : qr && order.code ? (
             <>
               <QRCodeSVG
@@ -302,6 +363,18 @@ export function BillingModal({ product, onClose }) {
       setBusy(false);
     }
   }
+  const waiting = order?.method === 'partner' ? order.id : null;
+  useEffect(() => {
+    if (!waiting) return;
+    // Mayar's page cannot tell this dialog that the payment went through.
+    const timer = setInterval(() => {
+      if (document.hidden) return;
+      api('/orders/' + waiting + '/check', 'POST')
+        .then(refresh)
+        .catch(() => {});
+    }, 12000);
+    return () => clearInterval(timer);
+  }, [waiting]);
   async function check() {
     setBusy(true);
     setMessage('');
@@ -323,7 +396,7 @@ export function BillingModal({ product, onClose }) {
       onClick={(e) => {
         if (e.target === dialog.current) onClose();
       }}
-      className={`m-auto w-[calc(100%-1.25rem)] max-w-[550px] overflow-hidden rounded-[24px] bg-white p-0 text-ew-ink shadow-2xl backdrop:bg-ew-ink/50 backdrop:backdrop-blur-sm ${order ? 'sm:max-w-[620px]' : ''}`}
+      className={`m-auto w-[calc(100%-1.25rem)] max-w-[550px] overflow-hidden rounded-[24px] bg-white p-0 text-ew-ink shadow-2xl backdrop:bg-ew-ink/50 backdrop:backdrop-blur-sm ${order?.method === 'partner' ? 'sm:max-w-[760px]' : order ? 'sm:max-w-[620px]' : ''}`}
     >
       <form onSubmit={pay} className="flex max-h-[92dvh] flex-col">
         <header className="flex items-center gap-3 px-5 pb-4 pt-5 sm:px-6">
@@ -372,9 +445,9 @@ export function BillingModal({ product, onClose }) {
             <Payment key={order.id} order={order} email={member.email} busy={busy} check={check} cancel={cancel} />
           ) : partner ? (
             <div className="space-y-3 text-[15px] leading-relaxed">
-              <p>Pembayaran produk ini diselesaikan di halaman Mayar, penyedia pembayaran Eduwikan.</p>
+              <p>Kamu akan membayar lewat Mayar, penyedia pembayaran Eduwikan, langsung di jendela ini.</p>
               <p className="rounded-xl bg-ew-bg p-4">
-                Isi email <strong className="break-all">{member.email}</strong> di halaman itu supaya materi terbuka
+                Saat diminta email, isi <strong className="break-all">{member.email}</strong> supaya materi terbuka
                 otomatis di akun ini.
               </p>
             </div>

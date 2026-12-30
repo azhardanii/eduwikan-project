@@ -158,7 +158,7 @@ export function directCode(method, data, total) {
   return null;
 }
 export function methodLabel(method) {
-  if (method === 'partner') return 'Halaman pembayaran Mayar';
+  if (method === 'partner') return 'Pembayaran lewat Mayar';
   const label = labels[method] || 'Pembayaran Eduwikan';
   return method?.startsWith('va/') ? label + ' VA' : label;
 }

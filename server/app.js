@@ -19,7 +19,12 @@ app.use(
       directives: {
         'connect-src': ["'self'", ...(url ? [url] : [])],
         'img-src': ["'self'", 'data:', 'blob:', 'https:'],
-        'frame-src': ["'self'", 'https://www.youtube.com', 'https://www.youtube-nocookie.com'],
+        'frame-src': [
+          "'self'",
+          'https://www.youtube.com',
+          'https://www.youtube-nocookie.com',
+          'https://*.myr.id',
+        ],
         'worker-src': ["'self'", 'blob:'],
         'script-src': ["'self'", "'wasm-unsafe-eval'"],
         'upgrade-insecure-requests': process.env.NODE_ENV === 'production' ? [] : null,
