@@ -1,5 +1,6 @@
 import {Loading} from '../Loading'
 import {track} from '../pending'
+import { notify } from '../popup';
 import { Quiz } from './Quiz';
 import { api } from '../session';
 import { useEffect, useRef, useState } from 'react';
@@ -282,7 +283,7 @@ export function InteractiveViewer({ fileId, title, source, outline = noOutline, 
           link.click();
           setTimeout(() => URL.revokeObjectURL(url), 60000);
         } catch {
-          window.alert('File latihan gagal dibuat. Silakan coba lagi.');
+          notify({ title: 'File latihan gagal dibuat', text: 'Coba klik tombol unduhnya sekali lagi.' });
         }
         return;
       }

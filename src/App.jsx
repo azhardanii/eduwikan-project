@@ -1,6 +1,7 @@
 import { rememberReferral } from './referral';
 import { useEffect, useState, lazy, Suspense } from 'react';
 import { NetworkProgress, PageLoading } from './app/Loading'
+import { PopupHost } from './app/popup';
 import './app/fonts/font.css'
 import './app/dashboard.css'
 import { V1Page } from './variants/v1/V1Page';
@@ -104,7 +105,13 @@ export default function App() {
           : /^\/dashboard(\/|$)/.test(path)
             ? 'member'
             : null;
-  if (area) return <Protected key={area} area={area} path={path} search={search} />;
+  if (area)
+    return (
+      <>
+        <Protected key={area} area={area} path={path} search={search} />
+        <PopupHost />
+      </>
+    );
   const onOpenLogin = () => navigate('/login');
   const variant = params.get('v');
   if (['2', 'v2'].includes(variant))

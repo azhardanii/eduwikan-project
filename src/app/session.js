@@ -1,4 +1,5 @@
 import {track} from './pending';
+import { notify } from './popup';
 import { createClient } from '@supabase/supabase-js';
 let client;
 export function auth() {
@@ -18,7 +19,7 @@ export async function login(buy) {
 export async function logout() {
   const { error } = await (await auth()).signOut({ scope: 'local' });
   if (error) {
-    window.alert('Logout gagal. Periksa koneksi dan coba lagi.');
+    notify({ title: 'Belum berhasil keluar', text: 'Periksa koneksi internetmu, lalu coba lagi.' });
     return;
   }
   location.replace('/');

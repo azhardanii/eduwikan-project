@@ -1,5 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, CheckCircle2, Copy, Plus, Trash2, Undo2 } from 'lucide-react';
+import { Fragment, useEffect, useRef, useState } from 'react';
+import { ArrowDown, ArrowUp, CheckCircle2, Copy, FolderPlus, PencilLine, Plus, Trash2, Undo2 } from 'lucide-react';
+import { ask, askText } from '../popup';
+
+const NEW_GROUP = '\u0000new';
 
 export function CollectionEditor({
   noun,
@@ -12,6 +15,7 @@ export function CollectionEditor({
   limit = 200,
   locate,
   quickFilter,
+  group,
 }) {
   const [index, select] = useState(0);
   const [query, search] = useState('');
@@ -21,10 +25,22 @@ export function CollectionEditor({
   const record = useRef(null);
   const item = items[index];
   const incomplete = items.filter(issue).length;
-  const matches = items
-    .map((row, i) => ({ ...describe(row), i }))
-    .filter(({ i, title, detail }) =>
-      (i + 1 + ' ' + title + ' ' + detail).toLowerCase().includes(query.trim().toLowerCase()),
+  // The published page lists sections one after another, so the editor uses the same order.
+  const groups = new Map();
+  items.forEach((row, i) => {
+    const name = group ? group.of(row) : '';
+    if (!groups.has(name)) groups.set(name, []);
+    groups.get(name).push(i);
+  });
+  const names = [...groups.keys()];
+  const order = [...groups.values()].flat();
+  const place = order.indexOf(index);
+  const siblings = item ? groups.get(group ? group.of(item) : '') : [];
+  const spot = siblings.indexOf(index);
+  const matches = order
+    .map((i, n) => ({ ...describe(items[i]), i, n, name: group ? group.of(items[i]) : '' }))
+    .filter(({ n, title, detail, name }) =>
+      (n + 1 + ' ' + title + ' ' + detail + ' ' + name).toLowerCase().includes(query.trim().toLowerCase()),
     );
   function go(i) {
     select(i);
@@ -49,27 +65,70 @@ export function CollectionEditor({
     search('');
     go(at);
   }
-  function move(offset) {
-    const list = items.slice();
-    list.splice(index, 1);
-    list.splice(index + offset, 0, item);
+  const focusFirst = () =>
+    requestAnimationFrame(() => record.current?.querySelector('[data-first]')?.focus({ preventScroll: true }));
+  function add(name) {
+    const row = create(item);
+    if (!group) return insert(row, items.length);
+    const last = groups.get(name)?.at(-1) ?? items.length - 1;
+    insert(group.set(row, name), last + 1);
+    focusFirst();
+  }
+  const nameOf = (options, own) =>
+    askText({
+      label: 'Nama bagian',
+      placeholder: 'Misalnya, Rumus dasar',
+      check: (text) =>
+        names.some((n) => n !== own && n.toLowerCase() === text.toLowerCase()) && 'Bagian ini sudah ada.',
+      ...options,
+    });
+  async function addGroup() {
+    const name = await nameOf({
+      title: 'Tambah bagian',
+      text: 'Bagian ini langsung dibuat dengan satu ' + noun + ' kosong.',
+      confirm: 'Buat bagian',
+    });
+    if (name) add(name);
+  }
+  async function renameGroup(old) {
+    const name = await nameOf(
+      { title: 'Ganti nama bagian', text: 'Berlaku untuk semua ' + noun + ' di bagian ini.', value: old },
+      old,
+    );
+    if (name) update(items.map((row) => (group.of(row) === old ? group.set(row, name) : row)));
+  }
+  async function assign(value) {
+    const name =
+      value === NEW_GROUP
+        ? await nameOf({ title: 'Bagian baru', text: 'Item ini akan dipindah ke bagian baru.', confirm: 'Buat bagian' })
+        : value;
+    if (!name || name === group.of(item)) return;
+    // Keep each section together, so the row moves to the end of its new section.
+    const list = items.filter((_, i) => i !== index);
+    const last = list.findLastIndex((row) => group.of(row) === name);
+    const at = last < 0 ? list.length : last + 1;
+    list.splice(at, 0, group.set(item, name));
     update(list);
     search('');
-    go(index + offset);
+    go(at);
   }
-  function remove() {
-    if (
-      !confirm(
-        'Hapus ' +
-          noun +
-          ' ' +
-          (index + 1) +
-          ' “' +
-          (describe(item).title || 'Tanpa judul').slice(0, 80) +
-          '”? Perubahan berlaku setelah disimpan.',
-      )
-    )
-      return;
+  function move(offset) {
+    const target = siblings[spot + offset];
+    const list = items.slice();
+    [list[index], list[target]] = [list[target], list[index]];
+    update(list);
+    search('');
+    go(target);
+  }
+  async function remove() {
+    const sure = await ask({
+      title: 'Hapus ' + noun + ' ' + (place + 1) + '?',
+      text:
+        '“' + (describe(item).title || 'Tanpa judul').slice(0, 80) + '” dihapus setelah kamu menekan Simpan.',
+      confirm: 'Hapus',
+      danger: true,
+    });
+    if (!sure) return;
     setRemoved({ item, index });
     update(items.filter((_, i) => i !== index));
     search('');
@@ -96,15 +155,28 @@ export function CollectionEditor({
             {query === quickFilter.query ? 'Tampilkan semua' : quickFilter.text}
           </button>
         )}
-        <button
-          type="button"
-          className="action"
-          disabled={items.length >= limit}
-          onClick={() => insert(create(item), items.length)}
-        >
-          <Plus size={16} />
-          Tambah {noun}
-        </button>
+        <div className="flex flex-wrap gap-2">
+          {group && (
+            <button
+              type="button"
+              className="action secondary"
+              disabled={items.length >= limit}
+              onClick={addGroup}
+            >
+              <FolderPlus size={16} />
+              Tambah bagian
+            </button>
+          )}
+          <button
+            type="button"
+            className="action"
+            disabled={items.length >= limit}
+            onClick={() => add(group?.of(item))}
+          >
+            <Plus size={16} />
+            Tambah {noun}
+          </button>
+        </div>
       </div>
       {removed && (
         <button
@@ -130,15 +202,38 @@ export function CollectionEditor({
             onChange={(e) => search(e.target.value)}
           />
           <div className="record-list" ref={listRef} aria-label={'Daftar ' + noun}>
-            {matches.map(({ i, title, detail }) => (
+            {matches.map(({ i, n, name, title, detail }, m) => (
+              <Fragment key={i}>
+              {group && name !== matches[m - 1]?.name && (
+                <div className="record-group">
+                  <strong>{name || 'Tanpa bagian'}</strong>
+                  <span>{groups.get(name).length}</span>
+                  <button
+                    type="button"
+                    aria-label={'Ganti nama bagian ' + name}
+                    title="Ganti nama"
+                    onClick={() => renameGroup(name)}
+                  >
+                    <PencilLine size={16} aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={'Tambah ' + noun + ' di ' + name}
+                    title={'Tambah ' + noun}
+                    disabled={items.length >= limit}
+                    onClick={() => add(name)}
+                  >
+                    <Plus size={18} aria-hidden="true" />
+                  </button>
+                </div>
+              )}
               <button
-                key={i}
                 type="button"
                 ref={index === i ? active : null}
                 aria-current={index === i ? 'true' : undefined}
                 onClick={() => go(i)}
               >
-                <span>{i + 1}</span>
+                <span>{n + 1}</span>
                 <span>
                   <strong>{title || 'Belum ada judul'}</strong>
                   <small className={issue(items[i]) ? 'text-amber-800' : ''}>
@@ -146,6 +241,7 @@ export function CollectionEditor({
                   </small>
                 </span>
               </button>
+              </Fragment>
             ))}
             {!matches.length && (
               <p className="p-3">
@@ -167,16 +263,16 @@ export function CollectionEditor({
               Daftar {noun}
             </button>
             <h3 className="font-bold capitalize">
-              {noun} {index + 1} / {items.length}
+              {noun} {place + 1} / {items.length}
             </h3>
             <div className="flex gap-1">
-              <button type="button" aria-label="Pindah ke atas" disabled={!index} onClick={() => move(-1)}>
+              <button type="button" aria-label="Pindah ke atas" disabled={spot < 1} onClick={() => move(-1)}>
                 <ArrowUp size={16} />
               </button>
               <button
                 type="button"
                 aria-label="Pindah ke bawah"
-                disabled={index === items.length - 1}
+                disabled={spot === siblings.length - 1}
                 onClick={() => move(1)}
               >
                 <ArrowDown size={16} />
@@ -195,7 +291,24 @@ export function CollectionEditor({
               </button>
             </div>
           </div>
-          {children(item, (fields) => change({ ...item, ...fields }), index)}
+          {children(
+            item,
+            (fields) => change({ ...item, ...fields }),
+            index,
+            group && (
+              <label>
+                Bagian
+                <select aria-label="Bagian" className="field" value={group.of(item)} onChange={(e) => assign(e.target.value)}>
+                  {names.map((name) => (
+                    <option key={name} value={name}>
+                      {name || 'Pilih bagian'}
+                    </option>
+                  ))}
+                  <option value={NEW_GROUP}>+ Bagian baru…</option>
+                </select>
+              </label>
+            ),
+          )}
           {issue(item) ? (
             <p className="text-amber-800">{issue(item)}</p>
           ) : (

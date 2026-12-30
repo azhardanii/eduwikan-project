@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { BookOpen, Eye, Upload, ArrowLeft } from 'lucide-react';
 import { api } from '../session';
 import { Loading } from '../Loading';
+import { ask } from '../popup';
 import { InteractiveViewer } from '../member/AccessPages';
 import { CollectionEditor } from './CollectionEditor';
 import { newTopic, newLesson, lessonError, parseLesson, renderLesson } from './lessonDocument';
@@ -21,12 +22,15 @@ function Field({ label, value, onChange, area = false, ...props }) {
     </label>
   );
 }
+const sectionGroup = {
+  of: (row) => row.section.trim(),
+  set: (row, section) => ({ ...row, section }),
+};
 function Topic({ topic, change, form, locate }) {
   const fields = (key, label, props = {}) => (
     <Field label={label} {...props} value={topic[key]} onChange={(value) => change({ [key]: value })} />
   );
   const missingVideos = topic.items.filter((item) => item.sprite && !item.video).length;
-  const sections = [...new Set(topic.items.map((item) => item.section).filter(Boolean))];
   return (
     <>
       <details className="topic-style">
@@ -54,26 +58,19 @@ function Topic({ topic, change, form, locate }) {
         quickFilter={missingVideos ? { text: missingVideos + ' tanpa video', query: 'tanpa video' } : null}
         describe={(row) => ({
           title: row.title,
-          detail: row.section + (row.sprite && !row.video ? ' · Tanpa video' : ''),
+          detail: row.sprite && !row.video ? 'Tanpa video' : row.summary,
         })}
         create={(row) => newLesson(row.section)}
+        group={sectionGroup}
       >
-        {(row, edit) => {
+        {(row, edit, index, picker) => {
           const field = (key, label, props = {}) => (
             <Field label={label} {...props} value={row[key]} onChange={(value) => edit({ [key]: value })} />
           );
           return (
             <>
-              <datalist id="topic-sections">
-                {sections.map((s) => (
-                  <option value={s} key={s} />
-                ))}
-              </datalist>
-              {field('section', 'Bagian', {
-                list: 'topic-sections',
-                placeholder: 'Pilih atau ketik bagian baru',
-              })}
-              {field('title', 'Judul materi', { placeholder: 'Misalnya, Menulis CV' })}
+              {picker}
+              {field('title', 'Judul materi', { placeholder: 'Misalnya, Menulis CV', 'data-first': true })}
               {field('summary', 'Ringkasan')}
               {field('body', 'Penjelasan', { area: true, rows: 4 })}
               {field('video', 'Video YouTube atau Shorts', { placeholder: 'https://youtu.be/…' })}
@@ -165,8 +162,15 @@ export function LessonEditor({ draft, setDraft, form, locate }) {
   async function upload(e) {
     const file = e.target.files[0];
     e.target.value = '';
-    if (!file || (draft && !confirm('Ganti draf dengan file ini? Materi lama tetap ada sampai disimpan.')))
-      return;
+    if (!file) return;
+    const replace =
+      !draft ||
+      (await ask({
+        title: 'Ganti dengan file ini?',
+        text: 'Isi editor sekarang akan diganti. Materi yang sudah tersimpan tetap ada sampai kamu menekan Simpan.',
+        confirm: 'Ganti file',
+      }));
+    if (!replace) return;
     if (!/\.html?$/i.test(file.name) || file.size > MAX_PDF_BYTES)
       return setError('Pilih satu file HTML hingga 25 MB.');
     setLoading(true);

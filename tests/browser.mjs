@@ -3,6 +3,54 @@ import { readFileSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import assert from 'node:assert/strict';
 import { lessonScreens } from './lessons.mjs';
+async function lessonSections(page, button, capture) {
+  const popup = page.locator('dialog.popup');
+  const titles = () => page.locator('.record-list > button strong').allInnerTexts();
+  const title = page.getByLabel('Judul materi', { exact: true });
+  const section = page.locator('.record').getByLabel('Bagian', { exact: true });
+  const start = await titles();
+  await button('Tambah bagian').click();
+  await popup.getByLabel('Nama bagian').fill('bagian PERTAMA');
+  await page.keyboard.press('Enter');
+  await popup.getByText('Bagian ini sudah ada.').waitFor();
+  await popup.getByLabel('Nama bagian').fill('Surat lamaran');
+  await capture('popup-section');
+  await page.keyboard.press('Enter');
+  await popup.waitFor({ state: 'detached' });
+  await page.waitForFunction(() => document.activeElement.hasAttribute('data-first'));
+  await title.fill('Pembuka');
+  await button('Tambah materi').click();
+  await title.fill('Penutup');
+  assert.equal(await section.inputValue(), 'Surat lamaran');
+  // Adding from a section heading puts the row inside that section, not at the end.
+  await button('Tambah materi di Bagian pertama').click();
+  await title.fill('Portofolio');
+  assert.deepEqual(await titles(), [...start, 'Portofolio', 'Pembuka', 'Penutup']);
+  await button('Ganti nama bagian Surat lamaran').click();
+  await popup.getByLabel('Nama bagian').fill('Email lamaran');
+  await popup.getByRole('button', { name: 'Simpan' }).click();
+  await section.selectOption('Email lamaran');
+  assert.deepEqual(await titles(), [...start, 'Pembuka', 'Penutup', 'Portofolio']);
+  await button('Pindah ke atas').click();
+  assert.deepEqual(await titles(), [...start, 'Pembuka', 'Portofolio', 'Penutup']);
+  await capture('sections-desktop');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await capture('sections-mobile');
+  await page.locator('.record').getByRole('button', { name: 'Hapus', exact: true }).click();
+  await popup.getByRole('heading', { name: /^Hapus materi/ }).waitFor();
+  await page.waitForTimeout(300);
+  await capture('popup-delete-mobile');
+  // Escape closes only the popup and changes nothing.
+  await page.keyboard.press('Escape');
+  await popup.waitFor({ state: 'detached' });
+  assert.equal((await titles()).length, start.length + 3);
+  await page.setViewportSize({ width: 1366, height: 960 });
+  await button('Pratinjau').click();
+  const preview = page.frameLocator('iframe[title="Pratinjau materi"]');
+  await preview.getByRole('heading', { name: 'Bagian 2. Email lamaran' }).waitFor();
+  await button('Kembali ke editor').click();
+  console.log('Lesson sections editor OK');
+}
 async function affiliateScreens(page, base, users, capture) {
   const signIn = (role) =>
     page.evaluate(
@@ -163,8 +211,8 @@ async function affiliateScreens(page, base, users, capture) {
   await shots('admin-unclaimed');
   const account = admin.users.find((u) => u.active);
   await page.getByLabel(/^Akun untuk pembelian/).selectOption(account.id);
-  page.once('dialog', (d) => d.accept());
   await page.getByRole('button', { name: 'Buka akses' }).click();
+  await page.locator('.popup-confirm').click();
   await page.getByText('Perubahan tersimpan').waitFor();
   assert.deepEqual(put, { userId: account.id });
   await page.unroute('**/api/admin');
@@ -462,12 +510,12 @@ export default async function (base, users) {
           await capture('quiz-desktop');
           await page.locator('.record-list>button').nth(4).click();
           const before = await page.getByPlaceholder('Tulis pertanyaan').inputValue();
-          page.once('dialog', (d) => d.accept());
           await page.locator('.record').getByRole('button', { name: 'Hapus', exact: true }).click();
+          await page.locator('.popup-confirm').click();
           await button('Urungkan penghapusan soal').click();
           assert.equal(await page.getByPlaceholder('Tulis pertanyaan').inputValue(), before);
-          page.once('dialog', (d) => d.accept());
           await button('Batal').click();
+          await button('Buang perubahan').click();
           let html;
           const fileId = 'ae75ea5b-e054-4a08-a227-1d4bfe3777b0';
           await page.route('**/api/admin/files', (route) => {
@@ -495,8 +543,8 @@ export default async function (base, users) {
           await page.locator('.record-list>button').first().waitFor();
           assert.equal(await page.getByLabel('Judul materi', { exact: true }).inputValue(), 'Membuat CV');
           if (process.env.LESSON_FILE) {
-            page.once('dialog', (d) => d.accept());
             await page.locator('.studio input[type="file"]').setInputFiles(process.env.LESSON_FILE);
+            await page.locator('.popup-confirm').click();
             await page.locator('.record-list>button').nth(99).waitFor();
             await capture('excel-editor');
             await button('25 tanpa video').click();
@@ -516,7 +564,9 @@ export default async function (base, users) {
             await page.locator('.record-list>button').nth(99).waitFor();
             assert.equal(await page.getByLabel('Judul materi', { exact: true }).inputValue(), 'SUM baru');
           }
+          await lessonSections(page, button, capture);
           await button('Batal').click();
+          await button('Buang perubahan').click();
           await page.setViewportSize({ width: 390, height: 844 });
           await button('Tambah File Akses').click();
           await page.getByRole('button', { name: /Materi Interaktif/ }).click();
@@ -530,8 +580,8 @@ export default async function (base, users) {
           await page.locator('.studio textarea').nth(1).fill('Jurnal umum');
           await button('Pratinjau').click();
           await preview.getByText('Jurnal umum', { exact: true }).waitFor();
-          page.once('dialog', (d) => d.accept());
           await button('Batal').click();
+          await button('Buang perubahan').click();
           console.log('Lesson editor OK');
         }
         if (path === '/admin') {

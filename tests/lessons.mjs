@@ -24,7 +24,7 @@ const application = {
 
 /** Renders a lesson with the same template code that the admin editor uses. */
 async function templateLesson() {
-  const vite = await createServer({ server: { middlewareMode: true }, optimizeDeps: { noDiscovery: true, include: [] }, appType: 'custom', logLevel: 'error' });
+  const vite = await createServer({ server: { middlewareMode: true, hmr: false }, optimizeDeps: { noDiscovery: true, include: [] }, appType: 'custom', logLevel: 'error' });
   try {
     const { newLesson, newTopic, renderLesson } = await vite.ssrLoadModule('/src/app/admin/lessonDocument.js');
     const items = Object.entries(names).flatMap(([section, titles]) =>

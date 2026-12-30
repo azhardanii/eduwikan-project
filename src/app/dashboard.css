@@ -624,3 +624,175 @@
 .dashboard main .grid > * {
   min-width: 0;
 }
+
+/* Popups that replace the browser's own alert, confirm and prompt */
+.popup {
+  width: min(400px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 0;
+  overflow: auto;
+  border-radius: 22px;
+  background: #fff;
+  color: #0f284c;
+  font-family: 'Public Sans', system-ui, sans-serif;
+  box-shadow: 0 24px 70px #07193259;
+  animation: popupIn 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.popup::backdrop {
+  background: #071636a6;
+  backdrop-filter: blur(4px);
+  animation: popupFade 0.2s ease-out;
+}
+.popup form {
+  display: grid;
+  justify-items: center;
+  padding: 28px 24px 24px;
+  text-align: center;
+}
+.popup-icon {
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  border-radius: 18px;
+  background: linear-gradient(135deg, #071636, #163774);
+  color: #ffd32a;
+}
+.popup-icon[data-danger] {
+  background: #fff1f2;
+  color: #be123c;
+}
+.popup h2 {
+  margin-top: 18px;
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+.popup p {
+  margin-top: 8px;
+  font-size: 15px;
+  line-height: 1.55;
+  color: #4c6180;
+  overflow-wrap: anywhere;
+}
+.popup label {
+  width: 100%;
+  margin-top: 18px;
+  text-align: left;
+  font-size: 14px;
+  font-weight: 600;
+}
+.popup input {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  margin-top: 6px;
+  padding: 10px 14px;
+  border: 1px solid #8295b0;
+  border-radius: 12px;
+  font-size: 16px;
+  font-weight: 400;
+}
+.popup input[aria-invalid='true'] {
+  border-color: #be123c;
+}
+.popup #popup-error {
+  width: 100%;
+  text-align: left;
+  font-size: 14px;
+  color: #be123c;
+}
+.popup-actions {
+  display: flex;
+  gap: 10px;
+  width: 100%;
+  margin-top: 24px;
+}
+.popup-actions button {
+  flex: 1;
+  min-height: 48px;
+  padding: 10px 14px;
+  border: 1px solid #cdd9e9;
+  border-radius: 12px;
+  font-size: 15px;
+  font-weight: 700;
+}
+.popup-actions button:hover {
+  background: #edf4ff;
+}
+.popup-actions .popup-confirm {
+  border-color: transparent;
+  background: linear-gradient(120deg, #163e79, #0a2b59);
+  color: #fff;
+}
+.popup-actions .popup-confirm[data-danger] {
+  background: #be123c;
+}
+.popup-actions .popup-confirm:hover {
+  filter: brightness(1.12);
+}
+.popup :is(button, input):focus-visible {
+  outline: 3px solid #3b82f6;
+  outline-offset: 2px;
+}
+@keyframes popupIn {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.94);
+  }
+}
+@keyframes popupFade {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .popup,
+  .popup::backdrop {
+    animation: none;
+  }
+}
+
+/* Sections inside the lesson editor list */
+.record-group {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 6px 4px 12px;
+  border-bottom: 1px solid #d3dfed;
+  background: #edf3fb;
+  color: #12345e;
+}
+.record-group strong {
+  flex: 1;
+  min-width: 0;
+  font-weight: 700;
+}
+.record-group > span {
+  padding: 0 6px;
+  font-size: 12px;
+}
+.record-group button {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+}
+.record-group button:hover {
+  background: #d9e6f7;
+}
+.record-list:has(.record-group) > button {
+  scroll-margin-top: 48px;
+}
+@media (max-width: 767px) {
+  .record-list:has(.record-group) {
+    max-height: 300px;
+  }
+}

@@ -1,4 +1,5 @@
 import { Busy, Loading } from '../Loading';
+import { ask } from '../popup';
 import { useEffect, useRef, useState } from 'react';
 import {
   Check,
@@ -348,7 +349,13 @@ export function BillingModal({ product, onClose }) {
     }
   }
   async function cancel() {
-    if (!window.confirm('Tutup tagihan ini? Lanjutkan hanya jika kamu belum membayar.')) return;
+    const sure = await ask({
+      title: 'Tutup tagihan ini?',
+      text: 'Lanjutkan hanya jika kamu belum membayar.',
+      confirm: 'Tutup tagihan',
+      cancel: 'Kembali',
+    });
+    if (!sure) return;
     setBusy(true);
     try {
       await api('/orders/' + order.id + '/close-incomplete', 'POST');

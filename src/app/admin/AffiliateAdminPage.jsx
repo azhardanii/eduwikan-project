@@ -1,3 +1,4 @@
+import { ask } from '../popup';
 import { useState } from 'react';
 import { formatRupiah } from '../../data/appData';
 import { Tag } from '../shared';
@@ -110,10 +111,14 @@ function ClaimRow({ purchase, product, users }) {
   const { mutate } = useAdmin();
   const [userId, setUserId] = useState('');
   const buyer = users.find((u) => u.id === userId);
-  function submit(e) {
+  async function submit(e) {
     e.preventDefault();
-    const question = 'Buka ' + product?.title + ' untuk ' + buyer.name + ' (' + buyer.email + ')?';
-    if (window.confirm(question)) mutate('purchases', purchase.id, { userId });
+    const sure = await ask({
+      title: 'Buka akses produk ini?',
+      text: product?.title + ' akan terbuka untuk ' + buyer.name + ' (' + buyer.email + ').',
+      confirm: 'Ya, buka akses',
+    });
+    if (sure) mutate('purchases', purchase.id, { userId });
   }
   return (
     <li className="flex flex-col gap-3 py-4 lg:flex-row lg:items-center lg:justify-between">

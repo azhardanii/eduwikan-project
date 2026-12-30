@@ -1,3 +1,4 @@
+import { ask } from '../popup';
 import { CollectionEditor } from './CollectionEditor';
 import { figure } from '../member/excelFigures';
 import '../member/quiz.css';
@@ -70,9 +71,15 @@ export function QuizEditor({ form, setForm, locate }) {
                 <div className="quiz-sheet my-2" dangerouslySetInnerHTML={{ __html: figure(q.diagram) }} />
                 <button
                   type="button"
-                  onClick={() =>
-                    confirm('Lepas ilustrasi Excel dari soal ini?') && edit({ diagram: undefined })
-                  }
+                  onClick={async () => {
+                    const sure = await ask({
+                      title: 'Lepas ilustrasi Excel?',
+                      text: 'Soal ini akan tampil tanpa ilustrasi.',
+                      confirm: 'Lepas',
+                      danger: true,
+                    });
+                    if (sure) edit({ diagram: undefined });
+                  }}
                 >
                   Lepas ilustrasi
                 </button>

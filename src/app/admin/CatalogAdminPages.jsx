@@ -1,6 +1,7 @@
 import { api } from '../session';
 import {LessonEditor,lessonSource} from './LessonEditor'
 import {lessonError} from './lessonDocument'
+import { ask } from '../popup';
 import { Busy } from '../Loading';
 import { questionError,newQuestion, QuizEditor } from './QuizEditor';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -445,8 +446,19 @@ function AccessModal({ initial, onSave, onClose }) {
     window.addEventListener('beforeunload',protect);
     return ()=>window.removeEventListener('beforeunload',protect)
   },[studio,dirty,draft?.dirty]);
-  function close(){
-    if(!saving && (!studio || !(dirty||draft?.dirty)||confirm('Tutup editor dan buang perubahan yang belum disimpan?')))onClose()
+  async function close() {
+    if (saving) return;
+    const unsaved = studio && (dirty || draft?.dirty);
+    const sure =
+      !unsaved ||
+      (await ask({
+        title: 'Buang perubahan?',
+        text: 'Perubahan di editor ini belum disimpan dan akan hilang.',
+        confirm: 'Buang perubahan',
+        cancel: 'Lanjut mengedit',
+        danger: true,
+      }));
+    if (sure) onClose();
   }
   const [saving, setSaving] = useState(false);
   const [typeChosen, setTypeChosen] = useState(Boolean(initial?.type));
