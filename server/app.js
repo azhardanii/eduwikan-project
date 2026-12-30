@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { db, url, anon, authenticate, admin, check, audit } from './common.js';
 import { change, ready, withMaterials } from './catalog.js';
 import { dashboard, save, apply } from './dashboard.js';
-import { enabled, checkout, webhook, reconcile } from './payments.js';
+import { enabled, checkout, webhook, reconcile, paymentMethods } from './payments.js';
 import { download, upload } from './storage.js';
 export const app = express();
 app.set('trust proxy', 1);
@@ -16,7 +16,14 @@ app.use(
       directives: {
         'connect-src': ["'self'", ...(url ? [url] : [])],
         'img-src': ["'self'", 'data:', 'blob:', 'https:'],
-        'frame-src': ['https://www.youtube.com', 'https://www.youtube-nocookie.com'],
+        'frame-src': [
+          'https://www.youtube.com',
+          'https://www.youtube-nocookie.com',
+          'https://*.myr.id',
+          'https://*.mayar.id',
+          'https://mayar.id',
+          'https://myr.id',
+        ],
         'worker-src': ["'self'", 'blob:'],
         'script-src': ["'self'", "'wasm-unsafe-eval'"],
         'upgrade-insecure-requests': process.env.NODE_ENV === 'production' ? [] : null,
@@ -63,6 +70,10 @@ app.post('/api/login', async (req, res) => {
   res.json({ ok: true });
 });
 app.get('/api/member', dashboard);
+app.get('/api/payment-methods', async (_req, res) => {
+  check(enabled(), 503, 'Pembayaran belum dibuka.');
+  res.json(await paymentMethods());
+});
 app.patch('/api/member', save);
 app.post('/api/affiliate', apply);
 app.get('/api/admin', admin, dashboard);
@@ -95,17 +106,15 @@ app.use((err, req, res, next) => {
               ? 400
               : 503);
   if (status >= 500) console.error('Request failed', err.code || err.name);
-  res
-    .status(status)
-    .json({
-      error: err.publicStatus
-        ? err.message
-        : status === 409
-          ? 'Data bentrok atau masih dipakai. Muat ulang dan periksa kembali.'
-          : status === 400
-            ? 'Periksa format data yang diisi.'
-            : 'Permintaan gagal. Coba lagi nanti.',
-    });
+  res.status(status).json({
+    error: err.publicStatus
+      ? err.message
+      : status === 409
+        ? 'Data bentrok atau masih dipakai. Muat ulang dan periksa kembali.'
+        : status === 400
+          ? 'Periksa format data yang diisi.'
+          : 'Permintaan gagal. Coba lagi nanti.',
+  });
 });
 app.use(express.static('dist', { extensions: ['html'] }));
 app.get('/{*path}', (_req, res) => res.sendFile(resolve('dist/index.html')));

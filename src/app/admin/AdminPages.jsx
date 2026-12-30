@@ -6,7 +6,6 @@ import {
   CircleCheck,
   Eye,
   FileText,
-  MessageSquareText,
   Pencil,
   Plus,
   Receipt,
@@ -121,33 +120,57 @@ export function ConfirmModal({ text, onCancel, onConfirm, label = 'Hapus' }) {
 /* ------------------------------ Overview ----------------------------- */
 
 export function OverviewPage() {
-  const { users, navigate, access, products, orders,activities,questionsCount } = useAdmin();
-  const paid = orders.filter((o) => o.status === 'paid');
-  const owners = (id) => users.filter((u) => u.products.includes(id)).length;
+  const {users, navigate, access, products, orders, activities, questionsCount, canPay} = useAdmin();
+  const paid = orders.filter(o=>o.status==='paid');
+  const pending = orders.filter(o=>o.status==='pending').length;
   const stats = [
-    [Users, users.length, 'Total Pengguna'],
-    [UserCheck, users.filter((u) => u.products.length > 0).length, 'Punya Minimal 1 Produk'],
-    [Receipt, paid.length, 'Pembayaran Lunas'],
-    [Wallet, formatRupiah(paid.reduce((n, o) => n + o.amount, 0)), 'Total Pemasukan'],
-    ...products.slice(0, 3).map((p) => [UserCheck, owners(p.id), `Pemilik ${p.short}`]),
-    [Zap, users.filter((u) => u.lastSeen && Date.now()-Date.parse(u.lastSeen)<604800000).length, 'Aktif 7 Hari Terakhir'],
-    [UserX, users.filter((u) => !u.active).length, 'Akun Dinonaktifkan'],
-    [FileText, access.length, 'File Akses'],
-    [BookOpen, products.length, 'Produk'],
-    [MessageSquareText, questionsCount, 'Pertanyaan Interview'],
+    [Users,users.length,'Pengguna'],
+    [UserCheck,users.filter(u=>u.products.length).length,'Punya produk'],
+    [Zap,users.filter(u=>u.lastSeen && Date.now()-Date.parse(u.lastSeen)<604800000).length,'Aktif 7 hari terakhir'],
+    [UserX,users.filter(u=>!u.active).length,'Dinonaktifkan']
   ];
   return (
     <>
-      <Title title="Admin Overview" subtitle="Ringkasan pengguna, penjualan produk, dan konten Eduwikan." />
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        {stats.map(([Icon, value, label]) => (
-          <Panel key={label} className="p-5">
-            <Icon className="h-5 w-5 text-ew-ink" />
-            <p className="mt-3 text-2xl font-extrabold text-ew-ink sm:text-[26px]">{value}</p>
-            <p className="text-[15px] text-ew-muted">{label}</p>
-          </Panel>
-        ))}
+      <Title title="Ringkasan" subtitle="Pantau pembayaran, akses pengguna, dan kesiapan produk."/>
+      <div className="grid gap-5 xl:grid-cols-[1fr_1.2fr]">
+        <section className="flex min-w-0 flex-col justify-between gap-5 rounded-[20px] bg-ew-navy p-6 text-white">
+          <div className="flex items-center justify-between gap-2 text-sm">
+            <h2 className="flex items-center gap-2 font-semibold"><Wallet size={18} className="text-ew-yellow"/>Total pembayaran lunas</h2>
+            <button onClick={()=>navigate('/admin/orders')} className="text-sm font-semibold text-ew-yellow hover:underline">Riwayat</button>
+          </div>
+          <p className="break-words text-3xl font-extrabold tracking-tight sm:text-4xl">{formatRupiah(paid.reduce((n,o)=>n+o.amount,0))}</p>
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-white/20 pt-4 text-sm text-white/80">
+            <span className="flex items-center gap-2"><Receipt size={16}/>{paid.length} lunas</span>
+            <span>{pending} menunggu pembayaran</span>
+          </div>
+        </section>
+        <Panel className="grid grid-cols-2 gap-x-3 gap-y-5 p-5 sm:p-6">
+          {stats.map(([Icon,value,label])=><div key={label} className="flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:gap-3">
+            <span className="hidden h-10 w-10 shrink-0 place-items-center rounded-xl bg-ew-bg text-ew-navy sm:grid"><Icon size={19}/></span>
+            <div><p className="text-2xl font-extrabold">{value}</p><p className="text-[13px] text-ew-muted">{label}</p></div>
+          </div>)}
+        </Panel>
       </div>
+      <Panel className="mt-5 overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-5 sm:px-6">
+          <div><h2 className="text-lg font-extrabold">Katalog dan akses</h2>
+            <p className="mt-1 text-sm text-ew-muted">{products.length} produk · {access.length} file akses · {questionsCount} soal wawancara</p></div>
+          <button onClick={()=>navigate('/admin/products')} className="rounded-xl bg-ew-yellow px-4 py-2.5 text-sm font-bold hover:bg-ew-yellow-hover">Kelola produk</button>
+        </div>
+        {products.map(p=>{
+          const owners=users.filter(u=>u.products.includes(p.id)).length;
+          const active=canPay && p.ready;
+          const status=!p.sellOnline?'Tidak dijual':!p.ready?'Lengkapi materi':!canPay?'Pembayaran nonaktif':'Checkout aktif';
+          return <div key={p.id} className="grid items-center gap-2 border-t border-ew-line px-5 py-4 text-sm sm:grid-cols-[minmax(0,1fr)_120px_145px] sm:px-6">
+            <div><p className="break-words font-bold">{p.title}</p>
+              <p className="mt-1 text-xs text-ew-muted">{formatRupiah(p.price)} · {p.accessIds.length} materi</p></div>
+            <p className="text-ew-muted">{owners} pemilik</p>
+            <span className={`flex items-center gap-2 text-[13px] font-semibold sm:justify-end ${active?'text-emerald-700':'text-ew-muted'}`}>
+              <span className={`h-2 w-2 shrink-0 rounded-full ${active?'bg-emerald-500':p.sellOnline?'bg-ew-yellow':'bg-ew-line'}`}/>{status}
+            </span>
+          </div>;
+        })}
+      </Panel>
       <div className="mt-5 grid gap-5 xl:grid-cols-[1fr_1.2fr]">
         <Panel className="p-6">
           <div className="flex items-center justify-between">
@@ -155,7 +178,7 @@ export function OverviewPage() {
             <button type="button" onClick={() => navigate('/admin/users')} className="font-semibold text-ew-ink hover:underline">Kelola</button>
           </div>
           <ul className="mt-3 divide-y divide-ew-line">
-            {users.slice(0,6).map((u) => (
+            {[...users].sort((a,b)=>Date.parse(b.createdAt)-Date.parse(a.createdAt)).slice(0,6).map((u) => (
               <li key={u.id} className="flex items-center justify-between gap-3 py-3">
                 <span className="min-w-0">
                   <span className="block font-semibold text-ew-ink">{u.name}</span>
@@ -174,7 +197,7 @@ export function OverviewPage() {
           <ul className="mt-4 space-y-3">
             {activities.slice(0,8).map((a, i) => (
               <li key={i}>
-                <p className="text-[15px] text-ew-ink">
+                <p className="break-words text-sm text-ew-ink">
                   <span className="font-semibold">{a.user}</span> {a.action.charAt(0).toLowerCase() + a.action.slice(1)}{a.detail && `: ${a.detail}`}
                 </p>
                 <p className="text-xs text-ew-muted">{a.ago}</p>

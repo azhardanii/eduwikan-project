@@ -10,7 +10,7 @@ import {
   PlayCircle,
 } from 'lucide-react';
 import { linkProps } from '../../router';
-import { ACCESS_TYPES, CAREER_TOOLS_ID, accessMeta } from '../../data/catalog';
+import { ACCESS_TYPES, accessMeta } from '../../data/catalog';
 import { googleCopyUrl, youtubeEmbed } from '../catalogStore';
 import { ProgressBar, Tag } from '../shared';
 import { toggleIn, useMember } from './memberStore';
@@ -210,10 +210,11 @@ function TemplateView({ item }) {
 }
 
 export function AccessViewerPage({ accessId }) {
-  const { products, access, unlocked } = useMember();
+  const { products, access, unlocked, owned } = useMember();
   const item = access.find((a) => a.id === accessId);
-  if (!item || item.id === CAREER_TOOLS_ID) return <NotFound />;
-  const parent = products.find((p) => p.accessIds.includes(item.id));
+  if (!item || item.type === 'career') return <NotFound />;
+  const parents = products.filter(p => p.accessIds.includes(item.id));
+  const parent = parents.find(p => owned.includes(p.id)) || parents[0];
   const allowed = unlocked.has(item.id);
   const Icon = ACCESS_ICON[item.type];
 

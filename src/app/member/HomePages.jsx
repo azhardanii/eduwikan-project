@@ -1,9 +1,14 @@
+import { useState } from 'react';
 import {
   ArrowRight,
   BookOpen,
   CalendarClock,
   CheckCircle2,
+  ChevronRight,
+  Clock3,
+  FileText,
   Lock,
+  LogIn,
   MessagesSquare,
   ReceiptText,
   ShoppingBag,
@@ -11,111 +16,221 @@ import {
   Video,
 } from 'lucide-react';
 import { linkProps } from '../../router';
-import {
-  INSTAGRAM_URL,
-
-  PAYMENT_STATUS,
-  formatRupiah,
-} from '../../data/appData';
+import { INSTAGRAM_URL, PAYMENT_STATUS, formatRupiah } from '../../data/appData';
 import { useMember } from './memberStore';
 import { Card, PageTitle } from './ui';
+import { StudyArt } from './StudyArt';
+import { ACCESS_ICON, accessPath } from './AccessPages';
 
-const TOP_ACCENT = ['bg-emerald-500', 'bg-sky-500', 'bg-ew-yellow', 'bg-violet-500'];
-
-function ProductCard({ product, owned, index }) {
-  const { openBilling,canPay } = useMember();
-  return (
-    <article
-      className={`relative flex flex-col overflow-hidden rounded-3xl bg-white p-6 pt-7 ${
-        owned ? 'border-[1.5px] border-ew-navy' : 'border border-ew-line shadow-sm'
-      }`}
-    >
-      <span className={`absolute inset-x-0 top-0 h-1.5 ${TOP_ACCENT[index % TOP_ACCENT.length]}`} />
-      <div className="flex items-start justify-between">
-        <span className="text-4xl" aria-hidden="true">{product.emoji}</span>
-        {owned ? (
-          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
-            <CheckCircle2 className="h-3.5 w-3.5" /> Udah kamu punya
-          </span>
-        ) : (
-          <span className="inline-flex items-center gap-1 rounded-full bg-ew-bg px-2.5 py-1 text-xs font-semibold text-ew-muted">
-            <Lock className="h-3.5 w-3.5" /> Kekunci
-          </span>
-        )}
-      </div>
-      <h2 className="mt-4 text-xl font-bold leading-snug text-ew-ink">{product.title}</h2>
-      <p className="mt-1.5 text-ew-muted">{product.tagline}</p>
-      <ul className="mt-4 space-y-1.5">
-        {product.features.map((f) => (
-          <li key={f} className={`flex gap-2.5 text-[15px] ${owned ? 'text-ew-ink' : 'text-ew-muted'}`}>
-            <CheckCircle2 className={`mt-0.5 h-4 w-4 shrink-0 ${owned ? 'text-emerald-600' : 'text-ew-line'}`} />
-            {f}
-          </li>
-        ))}
-      </ul>
-      <div className="mt-auto pt-6">
-        {owned ? (
-          <a
-            {...linkProps(`/dashboard/p/${product.id}`)}
-            className="flex items-center justify-center gap-2 rounded-xl bg-ew-navy py-3 font-semibold text-white hover:bg-ew-navy-deep"
-          >
-            Buka {product.short} <ArrowRight className="h-4 w-4" />
-          </a>
-        ) : (
-          <>
-            <p className="mb-4 text-[26px] font-extrabold text-ew-ink">
-              {formatRupiah(product.price)} <span className="text-sm font-medium text-ew-muted">sekali bayar</span>
-            </p>
-            <button
-              type="button"
-              disabled={!canPay||!product.ready} onClick={() => openBilling(product)}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-ew-yellow py-3 font-bold text-ew-ink hover:bg-ew-yellow-hover"
-            >
-              <ShoppingBag className="h-4 w-4" /> {canPay&&product.ready?'Beli Sekarang':'Belum tersedia'}
-            </button>
-          </>
-        )}
-      </div>
-    </article>
+function Cover({ items }) {
+  const type = ['career', 'video', 'template', 'pdf'].find((type) =>
+    items.some((item) => item.type === type),
   );
-}
-
-function ProductGrid() {
-  const { owned, products } = useMember();
-  const visible = products.filter((p) => p.sellOnline || owned.includes(p.id));
+  const Icon = ACCESS_ICON[type] || BookOpen;
+  const color =
+    type === 'career'
+      ? 'bg-ew-yellow text-ew-navy'
+      : type === 'video'
+        ? 'bg-ew-navy text-ew-yellow'
+        : 'bg-ew-navy-soft text-ew-navy';
   return (
-    <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-      {visible.map((p, i) => (
-        <ProductCard key={p.id} product={p} owned={owned.includes(p.id)} index={i} />
-      ))}
+    <div
+      aria-hidden="true"
+      className={`relative grid h-[68px] w-[62px] shrink-0 place-items-center overflow-hidden rounded-xl sm:h-[86px] sm:w-[78px] ${color}`}
+    >
+      <span className="absolute -right-3 -top-7 h-20 w-20 rounded-full border border-current opacity-20" />
+      <span className="absolute -bottom-8 -left-5 h-20 w-20 rounded-full border border-current opacity-20" />
+      <Icon size={30} strokeWidth={1.7} />
     </div>
   );
 }
 
-export function BerandaPage() {
-  const { member, owned, products,activities } = useMember();
+function Library({ catalog = false }) {
+  const { owned, products, access, openBilling, canPay } = useMember();
+  const [filter, setFilter] = useState('all');
+  const visible = products.filter((p) => filter === 'all' || owned.includes(p.id));
   return (
-    <>
-      <PageTitle
-        title={`Halo, ${member.firstName} 👋`}
-        subtitle={`Kamu punya ${owned.length} dari ${products.length} produk Eduwikan. Yuk lanjut belajar!`}
-      />
-      <ProductGrid />
-      <Card className="mt-6 p-6">
-        <h2 className="text-lg font-bold text-ew-ink">Aktivitas Terakhir</h2>
-        <ul className="mt-4 grid gap-x-10 gap-y-4 md:grid-cols-2">
-          {activities.map((a) => (
-            <li key={a.id} className="flex gap-3">
-              <BookOpen className="mt-0.5 h-4 w-4 shrink-0 text-ew-muted" />
-              <span>
-                <span className="block text-[15px] text-ew-ink">{a.text}</span>
-                <span className="text-xs text-ew-muted">{a.time}</span>
-              </span>
-            </li>
+    <section className="min-w-0">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-xl font-extrabold tracking-tight">
+          {catalog ? 'Katalog produk' : 'Koleksi belajar'}
+        </h2>
+        <div className="flex gap-1 rounded-xl bg-ew-navy-soft p-1 text-xs font-semibold">
+          {[
+            ['all', 'Semua'],
+            ['owned', 'Milik saya'],
+          ].map(([key, label]) => (
+            <button
+              type="button"
+              key={key}
+              aria-pressed={filter === key}
+              onClick={() => setFilter(key)}
+              className={`rounded-lg px-3 py-2 ${filter === key ? 'bg-white shadow-sm' : 'text-ew-muted'}`}
+            >
+              {label}
+            </button>
           ))}
-        </ul>
-      </Card>
-    </>
+        </div>
+      </div>
+      <div className="divide-y divide-ew-line overflow-hidden rounded-[20px] border border-ew-line bg-white">
+        {visible.map((product) => {
+          const has = owned.includes(product.id);
+          const items = product.accessIds.map((id) => access.find((a) => a.id === id)).filter(Boolean);
+          const to = '/dashboard/p/' + product.id;
+          const sell = canPay && product.ready;
+          return (
+            <article
+              key={product.id}
+              className="flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-5 hover:bg-ew-bg/40 sm:p-5"
+            >
+              <a
+                {...linkProps(to)}
+                className="flex min-w-0 flex-[1_1_245px] items-center gap-3.5 rounded-xl sm:gap-5"
+              >
+                <Cover items={items} />
+                <div className="min-w-0">
+                  <h3 className="break-words text-base font-extrabold leading-snug tracking-tight sm:text-[17px]">
+                    {product.title}
+                  </h3>
+                  <p className="mt-1 line-clamp-2 text-[13px] leading-relaxed text-ew-muted">
+                    {product.tagline}
+                  </p>
+                  <div className="mt-2 flex flex-wrap items-center gap-2 text-xs font-medium text-ew-muted">
+                    <BookOpen size={14} />
+                    {items.length} materi
+                    {has ? (
+                      <span className="inline-flex items-center gap-1 font-semibold text-ew-navy">
+                        <CheckCircle2 size={14} />
+                        Aktif
+                      </span>
+                    ) : (
+                      <Lock size={12} aria-label="Terkunci" />
+                    )}
+                  </div>
+                </div>
+              </a>
+              {has ? (
+                <a
+                  {...linkProps(to)}
+                  className="ml-auto inline-flex items-center gap-2 rounded-xl bg-ew-navy px-4 py-2.5 text-sm font-bold text-white"
+                >
+                  Buka <ChevronRight size={15} />
+                </a>
+              ) : (
+                <div className="ml-auto flex items-center gap-3 sm:flex-col sm:items-end sm:gap-2">
+                  <span className="font-extrabold tracking-tight">{formatRupiah(product.price)}</span>
+                  {sell ? (
+                    <button
+                      onClick={() => openBilling(product)}
+                      className="flex items-center gap-2 rounded-xl bg-ew-yellow px-4 py-2.5 text-[13px] font-bold hover:bg-ew-yellow-hover"
+                    >
+                      <ShoppingBag size={15} />
+                      Beli
+                    </button>
+                  ) : (
+                    <a
+                      {...linkProps(to)}
+                      className="text-sm font-bold text-ew-navy underline underline-offset-4"
+                    >
+                      Lihat isi
+                    </a>
+                  )}
+                </div>
+              )}
+            </article>
+          );
+        })}
+        {!visible.length && (
+          <div className="p-7 text-center">
+            <p className="text-sm text-ew-muted">
+              {filter === 'all' ? 'Belum ada produk di katalog.' : 'Kamu belum memiliki produk.'}
+            </p>
+            {filter !== 'all' && (
+              <button className="mt-4 font-bold underline" onClick={() => setFilter('all')}>
+                Lihat semua produk
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function RecentActivity() {
+  const { activities } = useMember();
+  return (
+    <section className="min-w-0">
+      <h2 className="mb-4 flex h-10 items-center gap-2 text-xl font-extrabold tracking-tight">
+        Aktivitas terakhir
+      </h2>
+      <div className="rounded-[20px] border border-ew-line bg-white p-5">
+        {!activities.length && <p className="text-sm text-ew-muted">Belum ada aktivitas.</p>}
+        {activities.slice(0, 5).map((a) => {
+          const Icon = { login: LogIn, download: FileText, pembelian: ReceiptText }[a.type] || Clock3;
+          return (
+            <div key={a.id} className="group relative flex items-start gap-3 pb-5 last:pb-0">
+              <div className="absolute bottom-0 left-4 top-8 w-px bg-ew-line group-last:hidden" />
+              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-ew-bg text-ew-navy">
+                <Icon size={15} />
+              </span>
+              <div className="min-w-0 pt-1">
+                <p className="break-words text-[13px] font-semibold leading-snug">{a.text}</p>
+                <time className="mt-1 block text-xs text-ew-muted">{a.time}</time>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+export function BerandaPage() {
+  const { member, owned, products, access, unlocked, orders, openBilling } = useMember();
+  const first = access.find((item) => unlocked.has(item.id));
+  const pending = orders.find((o) => o.status === 'pending' && products.some((p) => p.id === o.productId));
+  const product = pending && products.find((p) => p.id === pending.productId);
+  return (
+    <div className="space-y-7">
+      <section
+        className="relative isolate flex min-h-[200px] items-center overflow-hidden rounded-[22px] bg-ew-navy px-6 py-7 text-white sm:min-h-[222px] sm:px-9"
+        style={{ backgroundImage: 'linear-gradient(105deg,#0a2148,#163774)' }}
+      >
+        <StudyArt />
+        <div className="relative min-w-0 sm:w-[56%]">
+          <h1 className="break-words text-[28px] font-extrabold leading-tight tracking-tight sm:text-[34px]">
+            Halo, {member.firstName}!
+          </h1>
+          <p className="mt-2.5 max-w-[30em] text-sm leading-relaxed text-white/80 sm:text-[15px]">
+            {first
+              ? `Kamu punya akses ke ${unlocked.size} materi dari ${owned.length} produk.`
+              : 'Pilih materi untuk mengembangkan keterampilan kerja dan mempersiapkan kariermu.'}
+          </p>
+          <a
+            {...linkProps(first ? accessPath(first) : '/dashboard/produk')}
+            className="mt-6 inline-flex items-center gap-2 rounded-xl bg-ew-yellow px-4 py-3 text-sm font-bold text-ew-ink hover:bg-ew-yellow-hover max-sm:mb-0"
+          >
+            {first ? 'Buka materi' : 'Jelajahi produk'}
+            <ArrowRight size={16} />
+          </a>
+        </div>
+      </section>
+      {product && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm">
+          <span>
+            Menunggu pembayaran · <strong>{product.title}</strong>
+          </span>
+          <button onClick={() => openBilling(product)} className="font-bold underline">
+            Lanjutkan pembayaran
+          </button>
+        </div>
+      )}
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(265px,30%)]">
+        <Library />
+        <RecentActivity />
+      </div>
+    </div>
   );
 }
 
@@ -126,17 +241,23 @@ export function ProdukPage() {
     <>
       <PageTitle
         title="Produk & Pembelian"
-        subtitle="Produk yang udah kamu punya, produk yang masih kekunci, dan riwayat pembayaranmu."
+        subtitle="Lihat isi produk, kelola akses, dan periksa riwayat pembayaran."
       />
-      <ProductGrid />
+      <Library catalog />
       <Card className="mt-6 overflow-hidden">
         <h2 className="flex items-center gap-2.5 border-b border-ew-line px-6 py-4 text-lg font-bold text-ew-ink">
           <ReceiptText className="h-5 w-5" /> Riwayat Pembayaran
         </h2>
         <ul className="divide-y divide-ew-line">
-          {payments.length === 0 && <li className="px-6 py-8 text-center text-ew-muted">Belum ada pembayaran.</li>}
+          {payments.length === 0 && (
+            <li className="px-6 py-8 text-center text-ew-muted">Belum ada pembayaran.</li>
+          )}
           {payments.map((pay) => {
-            const product = products.find((p) => p.id === pay.productId) || { emoji: '📦', short: 'Produk dihapus', title: 'Produk dihapus' };
+            const product = products.find((p) => p.id === pay.productId) || {
+              emoji: '📦',
+              short: 'Produk dihapus',
+              title: 'Produk dihapus',
+            };
             const status = PAYMENT_STATUS[pay.status];
             return (
               <li key={pay.id} className="flex flex-wrap items-center justify-between gap-3 px-6 py-4">
@@ -150,7 +271,9 @@ export function ProdukPage() {
                   </p>
                 </div>
                 <div className="flex items-center gap-4">
-                  <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${status.className}`}>{status.label}</span>
+                  <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${status.className}`}>
+                    {status.label}
+                  </span>
                   {pay.status === 'pending' && product.id && (
                     <button
                       type="button"
@@ -175,7 +298,11 @@ export function ProdukPage() {
 
 export function KelasInteraktifPage() {
   const perks = [
-    [Video, 'Kelas live bareng mentor', 'Belajar Excel, akuntansi, dan persiapan karier langsung lewat Zoom.'],
+    [
+      Video,
+      'Kelas live bareng mentor',
+      'Belajar Excel, akuntansi, dan persiapan karier langsung lewat Zoom.',
+    ],
     [MessagesSquare, 'Tanya jawab langsung', 'Bingung? Tanya pas kelas, langsung dijawab.'],
     [Users, 'Belajar bareng teman', 'Kelas kecil biar lebih fokus dan nggak sungkan nanya.'],
   ];
@@ -183,15 +310,17 @@ export function KelasInteraktifPage() {
     <>
       <section
         className="rounded-3xl bg-ew-navy px-6 py-14 text-center text-white sm:py-16"
-        style={{ backgroundImage: 'radial-gradient(ellipse at 100% 100%, rgba(255,255,255,0.09), transparent 50%)' }}
+        style={{
+          backgroundImage: 'radial-gradient(ellipse at 100% 100%, rgba(255,255,255,0.09), transparent 50%)',
+        }}
       >
         <span className="inline-flex items-center gap-2 rounded-full bg-ew-yellow px-4 py-1.5 text-sm font-extrabold tracking-wide text-ew-ink">
           <CalendarClock className="h-4 w-4" /> COMING SOON
         </span>
         <h1 className="mt-5 text-4xl font-extrabold tracking-tight">Kelas Interaktif</h1>
         <p className="mx-auto mt-4 max-w-[500px] text-lg text-white/75">
-          Lagi kami siapin nih! Nanti kamu bisa ikut kelas live bareng mentor Eduwikan. Pantau terus ya,
-          info jadwalnya bakal kami umumin.
+          Lagi kami siapin nih! Nanti kamu bisa ikut kelas live bareng mentor Eduwikan. Pantau terus ya, info
+          jadwalnya bakal kami umumin.
         </p>
         <a
           href={INSTAGRAM_URL}

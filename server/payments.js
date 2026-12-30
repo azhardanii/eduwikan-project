@@ -2,7 +2,7 @@ import { timingSafeEqual } from 'node:crypto';
 import { db, env, check, id, mobile, audit } from './common.js';
 import { ready, withMaterials } from './catalog.js';
 import { z } from 'zod';
-const base = 'https://api.mayar.id/hl/v2/payments/';
+const base = 'https://api.mayar.id/hl/v2/';
 const origins = ['https://app.eduwikan.id', 'https://eduwikan.id'];
 const origin = env.APP_ORIGIN?.replace(/\/$/, '');
 export function paymentIssues() {
@@ -49,6 +49,67 @@ async function mayar(path, body) {
   check(z.uuid().safeParse(data?.id).success, 502, 'ID pembayaran Mayar tidak valid.');
   return data;
 }
+
+// Only expose active channels that Single Payment Request accepts without extra credentials.
+const labels = {
+  qris: 'QRIS',
+  'ewallet/dana': 'DANA',
+  'ewallet/gopay': 'GoPay',
+  'ewallet/shopeepay': 'ShopeePay',
+  'ewallet/linkaja': 'LinkAja',
+  'va/mandiri': 'Mandiri',
+  'va/bri': 'BRI',
+  'va/bni': 'BNI',
+  'va/bsi': 'BSI',
+  'va/permata': 'Permata',
+  'va/cimb': 'CIMB Niaga',
+  'va/bjb': 'BJB',
+};
+let channels;
+let loading;
+export async function paymentMethods() {
+  if (channels?.until > Date.now()) return channels.methods;
+  if (!loading) {
+    loading = mayar('payment-channels')
+      .then((data) => {
+        check(data.userId === env.MAYAR_USER_ID && Array.isArray(data.config), 502);
+        const active = new Set(
+          data.config
+            .filter((c) => c.status === true)
+            .map((c) => (c.type === 'qris' ? 'qris' : c.type + '/' + String(c.code).toLowerCase())),
+        );
+        const methods = Object.entries(labels)
+          .filter(([id]) => active.has(id))
+          .map(([id, label]) => ({ id, label }));
+        channels = { methods, until: Date.now() + 300000 };
+        return methods;
+      })
+      .finally(() => {
+        loading = undefined;
+      });
+  }
+  return loading;
+}
+function paymentCode(method, data) {
+  // Only use codes returned by Mayar for this request. A checkout URL is not a QRIS code.
+  const value = data.paymentCode ?? data.payment?.code ?? data.qrisString ?? data.virtualAccountNumber;
+  if (typeof value !== 'string') return null;
+  if (method === 'qris' && /^000201[ -~]{20,1500}6304[0-9A-Fa-f]{4}$/.test(value)) return value;
+  if (method?.startsWith('va/') && /^\d{8,24}$/.test(value)) return value;
+  return null;
+}
+export function instructions(order) {
+  const active = order.status === 'PENDING' && order.expiresAt > new Date();
+  return {
+    id: order.id,
+    amount: order.total,
+    expiresAt: order.expiresAt,
+    method: order.paymentMethod,
+    label: labels[order.paymentMethod] || 'Mayar',
+    code: active ? order.paymentCode : null,
+    link: active ? order.paymentUrl : null,
+  };
+}
 export async function checkout(req, res) {
   check(enabled(), 503, 'Pembayaran belum dibuka.');
   const productId = id.parse(req.body.productId);
@@ -66,10 +127,18 @@ export async function checkout(req, res) {
         409,
         'Tagihan masih diproses. Cek riwayat pembayaran.',
       );
-      return res.json({ link: current.paymentUrl });
+      return res.json(instructions(current));
     }
   }
   const phone = mobile.parse(req.body.mobile);
+  const method = req.body.paymentMethod;
+  if (method !== undefined) {
+    check(
+      (await paymentMethods()).some((m) => m.id === method),
+      400,
+      'Metode pembayaran tidak tersedia.',
+    );
+  }
   const code = req.body.referral;
   const affiliate = code
     ? await db.affiliate.findFirst({
@@ -87,6 +156,7 @@ export async function checkout(req, res) {
       return tx.order.create({
         data: {
           pendingKey,
+          paymentMethod: method,
           userId,
           expiresAt,
           total: product.price,
@@ -98,17 +168,21 @@ export async function checkout(req, res) {
     { isolationLevel: 'Serializable' },
   );
   try {
-    const data = await mayar('create', {
+    const data = await mayar('payments/create', {
+      paymentMethod: method,
       name: req.user.name,
       email: req.user.email,
       mobile: phone,
       amount: order.total,
       expiredAt: expiresAt.toISOString(),
       description: product.title + ' · ' + order.id,
-      redirectUrl: origin + '/dashboard/produk?order=' + order.id,
+      // In-app checkout stays open until the server confirms payment. Never load a nested dashboard.
+      redirectUrl: req.body.embedded === true ? undefined : origin + '/dashboard/produk?order=' + order.id,
     });
     check(
-      z.uuid().safeParse(data.transactionId).success && URL.canParse(data.link),
+      (data.transactionId == null || z.uuid().safeParse(data.transactionId).success) &&
+        URL.canParse(data.link) &&
+        (data.amount == null || data.amount === order.total),
       502,
       'Data tagihan Mayar tidak lengkap.',
     );
@@ -122,15 +196,16 @@ export async function checkout(req, res) {
       502,
       'Domain checkout tidak sesuai mode Mayar. Hubungi admin.',
     );
-    await db.order.update({
+    const saved = await db.order.update({
       where: { id: order.id },
       data: {
         mayarId: data.id,
         transactionId: data.transactionId,
         paymentUrl: link.href,
+        paymentCode: paymentCode(method, data),
       },
     });
-    res.json({ link: link.href });
+    res.json(instructions(saved));
   } catch (err) {
     await db.order.updateMany({
       where: { id: order.id, mayarId: null },
@@ -150,7 +225,7 @@ export async function reconcile(order) {
     return;
   }
   check(env.MAYAR_SANDBOX === 'false' && env.MAYAR_API_KEY && env.MAYAR_USER_ID, 503);
-  const data = await mayar(encodeURIComponent(order.mayarId));
+  const data = await mayar('payments/' + encodeURIComponent(order.mayarId));
   check(
     data.id === order.mayarId &&
       data.userId === env.MAYAR_USER_ID &&
@@ -169,7 +244,12 @@ export async function reconcile(order) {
   await db.$transaction(async (tx) => {
     const updated = await tx.order.updateMany({
       where: { id: order.id, status: 'PENDING' },
-      data: { status: paid ? 'PAID' : 'EXPIRED', paidAt: paid ? new Date() : null, pendingKey: null },
+      data: {
+        status: paid ? 'PAID' : 'EXPIRED',
+        paidAt: paid ? new Date() : null,
+        pendingKey: null,
+        paymentCode: null,
+      },
     });
     if (!updated.count || !paid) return;
     const items = await tx.orderItem.findMany({ where: { orderId: order.id } });

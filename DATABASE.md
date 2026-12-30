@@ -49,6 +49,16 @@ Checkout membuat tagihan sungguhan lewat [Single Payment Request v2](https://doc
 
 Server memeriksa antrean tiap dua menit. Jika status terlambat, periksa riwayat dan cocokkan tagihan di Mayar sebelum membayar ulang. Untuk menghentikan penjualan baru, set `PAYMENTS_ENABLED=false` dan deploy ulang. Pertahankan konfigurasi merchant dan webhook agar pesanan lama bisa diverifikasi. Refund dan sengketa memerlukan pemeriksaan manual serta pencabutan akses. Affiliate mencatat rujukan melalui /?ref=KODE selama tab aktif. Komisi dan pencairan perlu keputusan bisnis tersendiri.
 
+### Pembayaran dalam aplikasi
+
+Popup mengambil kanal aktif dari [Payment Channels Mayar](https://docs.mayar.id/api-reference-v2/qrcode/paymentchannels) dengan cache lima menit. Aplikasi hanya menawarkan kanal yang didukung API pembuatan tagihan. Opsi **Pilihan lain di Mayar** membuka checkout Mayar dalam dialog. Otorisasi bank atau e-wallet bisa memerlukan aplikasi eksternal.
+
+Migrasi `202612300001_checkout` menambahkan dua kolom opsional pada pesanan. Jika Mayar memberi kode yang dikenali, pembeli melihat QRIS atau nomor VA. Jika hanya tautan yang tersedia, dialog memuat halaman Mayar, termasuk untuk tagihan lama. Gunakan tombol buka di tab baru jika browser memblokir halaman. Status pesanan tetap diverifikasi di server. Jangan menyalin kode, tautan pembayaran pelanggan atau token ke log.
+
+### Materi di dashboard
+
+Tambahkan materi di **File Akses**, lalu pilih dan urutkan materi di **Produk & Harga**. Sidebar dan pencarian memakai relasi materi produk dari database. Judul materi terkunci boleh terlihat, sedangkan isi berbayar memerlukan akses produk. Pintasan aplikasi karier tampil di dalam materi karier. Saat dashboard terbuka, data diperbarui ketika jendela kembali aktif atau dalam satu menit selama tab terlihat.
+
 ## Backup dan pemulihan
 
 Di host VPS, pasang Restic dan siapkan repository terenkripsi di luar VPS. Simpan konfigurasi di /etc/eduwikan-backup.env dengan izin 0600. Isikan DB_CONTAINER, RESTIC_REPOSITORY, RESTIC_PASSWORD_FILE dan kredensial tujuan. Simpan kunci pemulihan terpisah. Salin ops/backup.sh ke /opt/eduwikan/ dan salin kedua berkas unit ops/eduwikan-backup.* ke /etc/systemd/system/. Jalankan pada VPS. Aktifkan timer hanya setelah uji backup dan pemulihan berhasil.

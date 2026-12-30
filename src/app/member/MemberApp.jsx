@@ -2,7 +2,7 @@ import { useEffect, useRef, useMemo, useState } from 'react';
 import { Menu } from 'lucide-react';
 import { linkProps, navigate } from '../../router';
 import { api } from '../session';
-import { CAREER_TOOLS_ID } from '../../data/catalog';
+import { MaterialSearch } from './MaterialSearch';
 import { Toast, useToast } from '../shared';
 import { unlockedAccess } from '../catalogStore';
 import { MemberContext } from './memberStore';
@@ -78,19 +78,31 @@ export function MemberApp({ path, search, onLogout, data, setData }) {
   const unlocked = unlockedAccess(products, owned);
   const refresh = async () => setData(await api('/member'));
   useEffect(() => {
-    const pending = orders.find((o) => o.status === 'pending');
-    if (!pending) return;
-    const timer = setInterval(async () => {
-      if (document.hidden) return;
+    const pending = orders.filter((o) => o.status === 'pending');
+    const selected = pending.find((o) => o.productId === billingProduct?.id) || pending[0];
+    let disposed = false;
+    let busy = false;
+    async function update() {
+      if (document.hidden || busy) return;
+      busy = true;
       try {
-        await api('/orders/' + pending.id + '/check', 'POST');
-        await refresh();
+        if (selected) await api('/orders/' + selected.id + '/check', 'POST').catch(() => {});
+        const current = await api('/member');
+        if (!disposed) setData(current);
       } catch {
-        clearInterval(timer);
+        // Keep the current view and retry on the next refresh.
+      } finally {
+        busy = false;
       }
-    }, 20000);
-    return () => clearInterval(timer);
-  }, [orders]);
+    }
+    const timer = setInterval(update, selected ? 15000 : 60000);
+    window.addEventListener('focus', update);
+    return () => {
+      disposed = true;
+      clearInterval(timer);
+      window.removeEventListener('focus', update);
+    };
+  }, [orders, billingProduct?.id, setData]);
   // Landing "Mulai Sekarang" -> login -> /dashboard?buy=<productId>: open billing right away.
   const buyId = new URLSearchParams(search).get('buy');
   useEffect(() => {
@@ -139,21 +151,22 @@ export function MemberApp({ path, search, onLogout, data, setData }) {
 
   const segments = path.split('/').filter(Boolean);
   const { page, active, career } = resolve(segments, search);
-  const careerLocked = career && !unlocked.has(CAREER_TOOLS_ID);
-  const careerProduct = products.find((p) => p.accessIds.includes(CAREER_TOOLS_ID));
-
+  const careerItem = access.find((item) => item.type === 'career');
+  const careerLocked = career && !unlocked.has(careerItem?.id);
+  const careerProduct = products.find((p) => p.accessIds.includes(careerItem?.id));
+  const currentProduct = products.find((p) => p.id === billingProduct?.id);
   return (
     <MemberContext.Provider value={ctx}>
       <div className="flex min-h-screen bg-ew-bg font-sans text-ew-ink">
         <MemberSidebar
-          activeTo={active}
+          activeTo={career ? '/dashboard/career' : active}
           showAdminLink={member.role === 'ADMIN'}
           onLogout={onLogout}
           mobileOpen={mobileOpen}
           onClose={() => setMobileOpen(false)}
         />
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-ew-line bg-white px-4 sm:px-6">
+          <header className="sticky top-0 z-30 flex h-[72px] items-center justify-between gap-3 border-b border-ew-line bg-white px-3 sm:px-8">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
@@ -162,16 +175,14 @@ export function MemberApp({ path, search, onLogout, data, setData }) {
             >
               <Menu className="h-6 w-6" />
             </button>
-            <p className="hidden text-[15px] text-ew-muted lg:block">
-              Upgrade Your Skills, Upgrade Your Career.
-            </p>
+            <MaterialSearch />
             <a {...linkProps('/dashboard/account')} className="flex items-center gap-3">
               <span className="hidden text-right sm:block">
-                <span className="block text-[15px] font-semibold leading-tight text-ew-ink">
+                <span className="block max-w-[180px] truncate text-sm font-bold leading-tight text-ew-ink">
                   {member.name}
                 </span>
                 <span className="text-xs text-ew-muted">
-                  {owned.length} dari {products.length} produk
+                  {member.role === 'ADMIN' ? 'Administrator' : 'Member Eduwikan'}
                 </span>
               </span>
               <Avatar member={member} />
@@ -188,12 +199,40 @@ export function MemberApp({ path, search, onLogout, data, setData }) {
                 <NotFound />
               )
             ) : (
-              page
+              <>
+                {career && (
+                  <nav aria-label="Alat karier" className="mb-6 flex flex-wrap gap-2">
+                    {[
+                      ['/dashboard/career', careerItem?.title],
+                      ['/dashboard/interview', 'Persiapan wawancara'],
+                      ['/dashboard/interview/questions', 'Latihan soal'],
+                      ['/dashboard/tracker', 'Lamaran'],
+                      ['/dashboard/checklist', 'Checklist'],
+                    ].map(([to, title]) => (
+                      <a
+                        key={to}
+                        {...linkProps(to)}
+                        aria-current={to === active ? 'page' : undefined}
+                        className={`rounded-lg px-3 py-2 text-sm font-semibold ${to === active ? 'bg-ew-navy text-white' : 'border border-ew-line bg-white hover:bg-ew-navy-soft'}`}
+                      >
+                        {title}
+                      </a>
+                    ))}
+                  </nav>
+                )}
+                {page}
+              </>
             )}
           </main>
         </div>
       </div>
-      {billingProduct && <BillingModal product={billingProduct} onClose={() => setBillingProduct(null)} />}
+      {currentProduct && (
+        <BillingModal
+          key={currentProduct.id}
+          product={currentProduct}
+          onClose={() => setBillingProduct(null)}
+        />
+      )}
       <Toast message={toast} />
     </MemberContext.Provider>
   );

@@ -38,7 +38,57 @@ export default async function (base, users) {
     await page.getByText('Login with Google').click({ timeout: 5000 });
     await page.waitForURL(base + '/dashboard', { timeout: 7000 });
     await page.getByRole('dialog').waitFor({ timeout: 3000 });
-    await page.getByRole('button', { name: 'Lanjut ke Mayar' }).waitFor({ timeout: 3000 });
+    const capture = async (name) => {
+      if (process.env.PREVIEW_DIR)
+        await page.screenshot({ path: process.env.PREVIEW_DIR + '/' + name + '.png' });
+    };
+    page.setDefaultTimeout(4500);
+    await page.getByText('BRI VA', { exact: true }).waitFor();
+    await capture('billing');
+    await page.route('**/api/checkout', (route) => {
+      assert.equal(route.request().postDataJSON().embedded, true);
+      const method = route.request().postDataJSON().paymentMethod;
+      return route.fulfill({
+        json: {
+          id: 'test',
+          amount: 42000,
+          label: method === 'va/bri' ? 'BRI' : 'QRIS',
+          method,
+          expiresAt: new Date(Date.now() + 60000).toISOString(),
+          link: 'https://example.myr.id/pl/test',
+          code: method === 'qris' ? 'not-a-real-payment' : method === 'va/bri' ? '12345678901234' : null,
+        },
+      });
+    });
+    await page.locator('input[name="mobile"]').fill('08123456789');
+    await page.getByRole('button', { name: /Bayar Rp/ }).click();
+    await page.locator('dialog svg title').waitFor({ state: 'attached' });
+    assert.equal(new URL(page.url()).pathname, '/dashboard');
+    await page.keyboard.press('Escape');
+    await page.route('https://example.myr.id/pl/test', (route) =>
+      route.fulfill({ contentType: 'text/html', body: 'Test Mayar' }),
+    );
+    for (const label of ['BRI VA', 'Pilihan lain di Mayar']) {
+      await page.getByRole('button', { name: 'Beli', exact: true }).first().click();
+      await page.getByText(label, { exact: true }).click();
+      await page.locator('input[name="mobile"]').fill('08123456789');
+      await page.getByRole('button', { name: /Bayar Rp/ }).click();
+      if (label === 'BRI VA') await page.getByText('12345678901234').waitFor();
+      else await page.frameLocator('dialog iframe').getByText('Test Mayar').waitFor();
+      await page.keyboard.press('Escape');
+    }
+    await page.getByRole('button', { name: 'Buka menu' }).click();
+    await page.getByRole('button', { name: /Dokumen/ }).click();
+    await page.getByRole('link', { name: 'PDF', exact: true }).waitFor();
+    await page.getByRole('button', { name: 'Tutup menu' }).click();
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await capture('home-mobile');
+    await page.setViewportSize({ width: 1440, height: 960 });
+    await capture('home');
+    await page.getByRole('textbox', { name: 'Cari materi' }).fill('PDF');
+    await page.getByRole('link', { name: /^PDF/ }).first().click();
+    await page.getByRole('heading', { name: 'PDF', exact: true }).waitFor();
+    await page.setViewportSize({ width: 390, height: 844 });
     console.log('PKCE OK');
     await page.evaluate(() => localStorage.clear());
     for (let [key, paths] of Object.entries({
@@ -81,6 +131,12 @@ export default async function (base, users) {
       for (const path of paths) {
         await page.goto(base + path);
         await page.waitForTimeout(350);
+        if (path === '/admin') {
+          await capture('admin-mobile');
+          await page.setViewportSize({ width: 1300, height: 900 });
+          await capture('admin');
+          await page.setViewportSize({ width: 390, height: 844 });
+        }
         const body = await page.innerText('body');
         console.log(path, body.slice(0, 42));
         assert.ok(body.length > 30, path);

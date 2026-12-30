@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { audit, check, db, mobile, title, id } from './common.js';
 import { ready, withMaterials } from './catalog.js';
 import { INTERVIEW_QUESTIONS } from './questions.js';
-import { enabled, paymentIssues } from './payments.js';
+import { enabled, paymentIssues, instructions } from './payments.js';
 const date = (d) =>
   d?.toLocaleString('id-ID', { timeZone: 'Asia/Jakarta', dateStyle: 'medium', timeStyle: 'short' }) || '—';
 const grants = { where: { revokedAt: null }, select: { productId: true } };
@@ -70,7 +70,7 @@ export async function dashboard(req, res) {
     state: me.state,
     affiliate: me.affiliate,
     canPay: enabled(),
-    questions: unlocked.has('career-tools') ? INTERVIEW_QUESTIONS : [],
+    questions: materials.some((m) => m.type === 'career' && unlocked.has(m.id)) ? INTERVIEW_QUESTIONS : [],
     products: products.map(({ materials, ...p }) => ({
       ...p,
       ready: ready({ ...p, materials }),
@@ -83,6 +83,7 @@ export async function dashboard(req, res) {
       buyerEmail: o.user.email,
       amount: o.total,
       method: 'Mayar',
+      ...(!admin && o.status === 'PENDING' && { checkout: instructions(o) }),
       date: date(o.createdAt),
       status: o.status.toLowerCase(),
       productId: o.items[0]?.productId,

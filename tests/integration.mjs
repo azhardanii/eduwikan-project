@@ -58,10 +58,34 @@ global.fetch = async (url, opts) => {
   }
   const provider = 'https://api.mayar.id';
   assert.equal(opts.headers.Authorization, 'Bearer test-key');
+  if (url === provider + '/hl/v2/payment-channels')
+    return Response.json({
+      statusCode: 200,
+      data: {
+        id: randomUUID(),
+        userId: process.env.MAYAR_USER_ID,
+        config: [
+          { type: 'qris', code: 'QRIS', status: true },
+          { type: 'va', code: 'BCA', status: true },
+          ...['BRI', 'BSI', 'PERMATA', 'CIMB', 'BNI', 'BJB'].map((code) => ({
+            type: 'va',
+            code,
+            status: true,
+          })),
+          { type: 'va', code: 'MANDIRI', status: false },
+          ...['SHOPEEPAY', 'GOPAY', 'LINKAJA', 'DANA'].map((code) => ({
+            type: 'ewallet',
+            code,
+            status: true,
+          })),
+        ],
+      },
+    });
   if (url === provider + '/hl/v2/payments/create') {
     assert.equal(opts.method, 'POST');
     const input = JSON.parse(opts.body);
     assert.equal(input.amount, 42000);
+    assert.equal(input.paymentMethod, 'va/bri');
     createCalls++;
     if (createCalls === 1) {
       assert.equal(new URL(input.redirectUrl).origin, process.env.APP_ORIGIN);
@@ -78,7 +102,8 @@ global.fetch = async (url, opts) => {
       data: {
         link: 'https://shop.myr.id/pl/test',
         id: paymentId,
-        transactionId: randomUUID(),
+        transactionId: null,
+        paymentCode: '12345678901234',
       },
     });
   }
@@ -156,7 +181,7 @@ try {
     pdf: { fileId, size: 1, name: 'file.pdf' },
   });
   await request('files/' + fileId, 'member', 403);
-  await request('admin/access/pdf1', 'admin', 200, 'DELETE');
+  assert.ok(!(await request('member', 'member')).access.some((a) => a.id === 'pdf1'));
   const state = {
     progress: { watchedVideos: ['v1'], usedFiles: [], learnedQuestions: [], checked: [] },
     applications: [],
@@ -165,17 +190,34 @@ try {
   assert.deepEqual((await request('member', 'member')).state, state);
   assert.deepEqual((await request('member', 'admin')).state, {});
   await request('checkout', 'member', 409, 'POST', { productId: 'career' });
-  const product = { ...admin.products[0], price: 42000, accessIds: ['career-tools'] };
+  const product = {
+    ...admin.products[0],
+    short: 'Dokumen',
+    title: 'Berkas belajar',
+    price: 42000,
+    accessIds: ['pdf1', 'career-tools'],
+  };
   await request('admin/products/live', 'member', 403, 'PUT', product);
   await request('admin/products/live', 'admin', 200, 'PUT', product);
+  const catalog = await request('member', 'member');
+  assert.deepEqual(catalog.products.find((p) => p.id === 'live').accessIds, product.accessIds);
+  assert.equal(catalog.access.find((a) => a.id === 'pdf1').pdf.fileId, undefined);
+  const methods = (await request('payment-methods', 'member')).map((m) => m.id);
+  assert.equal(methods[0], 'qris');
+  assert.ok(methods.includes('va/bri') && methods.includes('ewallet/dana'));
+  assert.ok(!methods.includes('va/mandiri') && !methods.includes('va/bca'));
   const member = admin.users.find((u) => u.role === 'member');
   assert.equal((await request('member', 'member')).questions.length, 0);
   await request('affiliate', 'member', 200, 'POST', { code: 'ABCDE', whatsapp: '08123456789' });
   await request('admin/affiliates/' + member.id, 'admin', 200, 'PUT', { status: 'APPROVED' });
-  const body = { productId: 'live', amount: 1, mobile: '08123456789' };
+  const body = { productId: 'live', amount: 1, mobile: '08123456789', paymentMethod: 'va/bri' };
   if (process.env.BROWSER_TEST === '1') await (await import('./browser.mjs')).default(base, users);
-  await request('checkout', 'member', 200, 'POST', body);
-  await request('checkout', 'member', 200, 'POST', body);
+  const first = await request('checkout', 'member', 200, 'POST', body);
+  assert.equal(first.code, '12345678901234');
+  assert.equal(first.amount, 42000);
+  assert.deepEqual((await request('member', 'member')).orders[0].checkout, first);
+  assert.equal((await request('admin', 'admin')).orders[0].checkout, undefined);
+  assert.deepEqual(await request('checkout', 'member', 200, 'POST', body), first);
   assert.equal(createCalls, 2);
   assert.equal(await db.order.count(), 1);
   const event = {
@@ -197,6 +239,8 @@ try {
   amount = 42000;
   await Promise.all([request(hook, null, 200, 'POST', event), request(hook, null, 200, 'POST', event)]);
   assert.equal(await db.enrollment.count(), 1);
+  assert.equal((await db.order.findFirst()).paymentCode, null);
+  assert.equal((await request('member', 'member')).orders[0].checkout, undefined);
   assert.equal((await request('member', 'member')).questions.length, 32);
   await request('checkout', 'member', 409, 'POST', body);
   assert.equal(await db.order.count(), 1);
@@ -209,6 +253,9 @@ try {
   assert.equal((await request('member', 'member')).questions.length, 0);
   await request('admin/users/' + member.id, 'admin', 200, 'PUT', { ...member, active: false, previous: [] });
   await request('member', 'member', 403);
+  await request('admin/products/live', 'admin', 200, 'PUT', { ...product, accessIds: ['career-tools'] });
+  assert.ok(!(await request('member', 'admin')).access.some((a) => a.id === 'pdf1'));
+  await request('admin/access/pdf1', 'admin', 200, 'DELETE');
   console.log('Integration OK');
 } finally {
   server.close();

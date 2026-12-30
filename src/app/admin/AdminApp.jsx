@@ -21,7 +21,7 @@ import { ActivityPage, OverviewPage, PaymentsPage, UsersPage } from './AdminPage
 import { AccessPage, ProductsPage } from './CatalogAdminPages';
 
 const NAV = [
-  { to: '/admin', label: 'Overview', icon: LayoutGrid, page: OverviewPage },
+  { to: '/admin', label: 'Ringkasan', icon: LayoutGrid, page: OverviewPage },
   { to: '/admin/users', label: 'Pengguna', icon: Users, page: UsersPage },
   { to: '/admin/products', label: 'Produk & Harga', icon: Package, page: ProductsPage },
   { to: '/admin/access', label: 'File Akses', icon: FolderOpen, page: AccessPage },
@@ -77,7 +77,7 @@ export function AdminApp({ path, onLogout, data, setData }) {
                 setMobileOpen(false);
               }}
               aria-current={active ? 'page' : undefined}
-              className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-[15px] ${active ? 'bg-white/12 font-semibold' : 'text-white/80 hover:bg-white/[0.07] hover:text-white'}`}
+              className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-[15px] ${active ? 'bg-white/[.12] font-semibold' : 'text-white/80 hover:bg-white/[0.07] hover:text-white'}`}
             >
               <n.icon className={`h-[18px] w-[18px] ${active ? 'text-ew-yellow' : ''}`} /> {n.label}
             </a>
@@ -106,7 +106,7 @@ export function AdminApp({ path, onLogout, data, setData }) {
   return (
     <AdminContext.Provider value={{ ...data, mutate, showToast, navigate }}>
       <div className="flex min-h-screen bg-ew-bg font-sans text-ew-ink">
-        <aside className="sticky top-0 hidden h-screen w-60 shrink-0 lg:block">{sidebar}</aside>
+        <aside className="sticky top-0 hidden h-screen w-[260px] shrink-0 lg:block">{sidebar}</aside>
         {mobileOpen && (
           <div className="fixed inset-0 z-50 lg:hidden">
             <div className="absolute inset-0 bg-ew-ink/50" onClick={() => setMobileOpen(false)} />
@@ -116,7 +116,7 @@ export function AdminApp({ path, onLogout, data, setData }) {
           </div>
         )}
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-ew-line bg-white px-4 sm:px-6">
+          <header className="sticky top-0 z-30 flex h-[72px] items-center justify-between border-b border-ew-line bg-white px-4 sm:px-8">
             <div className="flex items-center gap-2">
               <button
                 type="button"
@@ -128,7 +128,7 @@ export function AdminApp({ path, onLogout, data, setData }) {
               </button>
               <p className="font-semibold text-ew-ink">Eduwikan · Admin</p>
             </div>
-            <p className="text-[15px] text-ew-muted">Admin Eduwikan</p>
+            <p className="max-w-[40%] truncate text-sm text-ew-muted">{data.member.name}</p>
           </header>
           <main className="mx-auto w-full max-w-[1240px] flex-1 px-4 py-7 sm:px-6 sm:py-8">
             <Page key={current.to} />
