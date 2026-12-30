@@ -65,6 +65,9 @@ app.get('/api/reader', (_req, res) => {
           formula: card.querySelector('code').textContent,
         } : { type: 'lesson-short', id: video }, event.origin);
       }, true);
+      document.addEventListener('DOMContentLoaded', () => {
+        parent.postMessage({ type: 'lesson-ready' }, event.origin);
+      }, { once: true });
       document.write(event.data);
       document.close();
     });

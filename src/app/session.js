@@ -1,3 +1,4 @@
+import {track} from './pending';
 import { createClient } from '@supabase/supabase-js';
 let client;
 export function auth() {
@@ -36,7 +37,10 @@ export function callback() {
     location.replace('/dashboard' + (buy ? '?buy=' + encodeURIComponent(buy) : ''));
   })());
 }
-export async function api(path, method = 'GET', data) {
+export function api(path, method = 'GET', data) {
+  return track(()=>request(path,method,data));
+}
+async function request(path,method,data) {
   const {
     data: { session },
   } = await (await auth()).getSession();

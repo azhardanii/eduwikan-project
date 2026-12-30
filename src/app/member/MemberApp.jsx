@@ -161,7 +161,7 @@ export function MemberApp({ path, search, onLogout, data, setData }) {
   const currentProduct = products.find((p) => p.id === billingProduct?.id);
   return (
     <MemberContext.Provider value={ctx}>
-      <div className="flex min-h-screen bg-ew-bg font-sans text-ew-ink">
+      <div className="dashboard flex min-h-screen bg-ew-bg font-sans text-ew-ink">
         <MemberSidebar
           activeTo={career ? '/dashboard/career' : active}
           showAdminLink={member.role === 'ADMIN'}

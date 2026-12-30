@@ -1,40 +1,32 @@
-import { useState } from 'react';
+import { CollectionEditor } from './CollectionEditor';
+import { figure } from '../member/excelFigures';
+import '../member/quiz.css';
 export const newQuestion = () => ({ s: '', o: ['', '', '', ''], correct: 0, e: '' });
-const input = 'block w-full rounded-xl border border-ew-line px-3 py-2 text-ew-ink';
-export function QuizEditor({ form, setForm }) {
+export function questionError(q) {
+  if (!q.s.trim()) return 'Tulis pertanyaan terlebih dahulu.';
+  if (q.o.some((o) => !o.trim())) return 'Lengkapi empat pilihan jawaban.';
+  if (new Set(q.o.map((o) => o.trim())).size !== 4) return 'Gunakan empat pilihan yang berbeda.';
+  return '';
+}
+export function QuizEditor({ form, setForm, locate }) {
   const { questions } = form;
-  const [index, setIndex] = useState(0);
-  const q = questions[index];
   const patch = (fields) => setForm({ ...form, ...fields });
-  const edit = (fields) =>
-    patch({ questions: questions.map((item, i) => (i === index ? { ...item, ...fields } : item)) });
-  function add() {
-    setIndex(questions.length);
-    patch({ questions: [...questions, newQuestion()] });
-  }
-  function remove() {
-    setIndex(Math.max(0, index - 1));
-    patch({
-      questions: questions.filter((_, i) => i !== index),
-      count: Math.min(form.count, questions.length - 1),
-    });
-  }
   return (
-    <section className="space-y-4 text-sm">
-      <label className="block">
-        Nama materi di sertifikat
-        <input
-          className={input}
-          maxLength={80}
-          value={form.subject}
-          placeholder={form.title || 'Otomatis mengikuti judul'}
-          onChange={(e) => patch({ subject: e.target.value })}
-        />
-      </label>
-      <div className="grid grid-cols-2 gap-3">
+    <>
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-[2fr_1fr_1fr]">
+        <label className="col-span-2 md:col-auto">
+          Nama materi di sertifikat
+          <input
+            className="field"
+            maxLength={80}
+            value={form.subject}
+            placeholder={form.title || 'Mengikuti judul kuis'}
+            onChange={(e) => patch({ subject: e.target.value })}
+          />
+        </label>
         {[
-          ['count', 'Jumlah soal', 'Semua soal'],
-          ['minutes', 'Waktu (menit)', 'Tanpa batas'],
+          ['count', 'Soal per sesi', 'Semua soal'],
+          ['minutes', 'Durasi (menit)', 'Tanpa batas'],
         ].map(([key, label, hint]) => (
           <label key={key}>
             {label}
@@ -42,7 +34,7 @@ export function QuizEditor({ form, setForm }) {
               type="number"
               min="1"
               max={key === 'count' ? questions.length : 240}
-              className={input}
+              className="field"
               placeholder={hint}
               value={form[key] || ''}
               onChange={(e) => patch({ [key]: Number(e.target.value) })}
@@ -50,84 +42,83 @@ export function QuizEditor({ form, setForm }) {
           </label>
         ))}
       </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <select
-          aria-label="Pilih soal"
-          className="min-w-0 flex-1 rounded-lg border p-2"
-          value={index}
-          onChange={(e) => setIndex(+e.target.value)}
-        >
-          {questions.map((item, i) => (
-            <option key={i} value={i}>
-              Soal {i + 1} · {item.s.slice(0, 32) || 'Baru'}
-            </option>
-          ))}
-        </select>
-        {questions.length > 1 && (
-          <button
-            type="button"
-            className="text-rose-700"
-            onClick={() => window.confirm('Hapus soal ini?') && remove()}
-          >
-            Hapus soal
-          </button>
-        )}
-      </div>
-      <textarea
-        required
-        maxLength={2000}
-        className={input}
-        placeholder="Tulis pertanyaan"
-        value={q.s}
-        onChange={(e) => edit({ s: e.target.value })}
-      />
-      {q.diagram != null && (
-        <p>
-          Ilustrasi Excel bawaan ·{' '}
-          <button type="button" onClick={() => edit({ diagram: undefined })}>
-            Lepas ilustrasi
-          </button>
-        </p>
-      )}
-      <p>Pilih bulatan di samping jawaban yang benar.</p>
-      {q.o.map((o, i) => (
-        <div className="flex items-center gap-3" key={i}>
-          <input
-            type="radio"
-            aria-label={'Kunci jawaban ' + (i + 1)}
-            className="h-5 w-5 accent-green-700"
-            checked={q.correct === i}
-            onChange={() => edit({ correct: i })}
-          />
-          <input
-            required
-            maxLength={2000}
-            className={input + (q.correct === i ? ' bg-green-50' : '')}
-            value={o}
-            placeholder={'Pilihan ' + (i + 1)}
-            onChange={(e) => edit({ o: q.o.map((v, j) => (i === j ? e.target.value : v)) })}
-          />
-        </div>
-      ))}
-      <textarea
-        className={input}
-        maxLength={3000}
-        placeholder="Pembahasan (opsional)"
-        value={q.e}
-        onChange={(e) => edit({ e: e.target.value })}
-      />
-      <button
-        type="button"
-        className="rounded-xl bg-ew-bg px-4 py-3 font-bold"
-        onClick={add}
-        disabled={questions.length >= 200}
+      <CollectionEditor
+        noun="soal"
+        items={questions}
+        locate={locate}
+        update={(questions) => patch({ questions, count: Math.min(form.count, questions.length) })}
+        create={newQuestion}
+        describe={(q) => ({ title: q.s, detail: 'Kunci ' + 'ABCD'[q.correct] + ' · ' + q.o[q.correct] })}
+        issue={questionError}
       >
-        + Tambah soal
-      </button>
-      <p className="text-ew-muted">
-        Semua peserta yang menyelesaikan kuis mendapat sertifikat. Skor dihitung dari persentase jawaban
+        {(q, edit) => (
+          <>
+            <label>
+              Pertanyaan
+              <textarea
+                className="field"
+                rows={3}
+                maxLength={2000}
+                placeholder="Tulis pertanyaan"
+                value={q.s}
+                onChange={(e) => edit({ s: e.target.value })}
+              />
+            </label>
+            {q.diagram != null && (
+              <details>
+                <summary className="cursor-pointer font-semibold">Lihat ilustrasi Excel</summary>
+                <div className="quiz-sheet my-2" dangerouslySetInnerHTML={{ __html: figure(q.diagram) }} />
+                <button
+                  type="button"
+                  onClick={() =>
+                    confirm('Lepas ilustrasi Excel dari soal ini?') && edit({ diagram: undefined })
+                  }
+                >
+                  Lepas ilustrasi
+                </button>
+              </details>
+            )}
+            <fieldset>
+              <legend className="font-semibold">Pilih huruf untuk menandai jawaban benar</legend>
+              {q.o.map((o, i) => (
+                <div key={i} className="option" data-correct={q.correct === i}>
+                  <label>
+                    <input
+                      type="radio"
+                      name="correct"
+                      aria-label={'Kunci jawaban ' + (i + 1)}
+                      checked={q.correct === i}
+                      onChange={() => edit({ correct: i })}
+                    />
+                    <span>{'ABCD'[i]}</span>
+                  </label>
+                  <input
+                    maxLength={2000}
+                    value={o}
+                    placeholder={'Pilihan ' + (i + 1)}
+                    onChange={(e) => edit({ o: q.o.map((v, j) => (i === j ? e.target.value : v)) })}
+                  />
+                  {q.correct === i && <b>Benar</b>}
+                </div>
+              ))}
+            </fieldset>
+            <label>
+              Pembahasan
+              <textarea
+                className="field"
+                maxLength={3000}
+                placeholder="Pembahasan (opsional)"
+                value={q.e}
+                onChange={(e) => edit({ e: e.target.value })}
+              />
+            </label>
+          </>
+        )}
+      </CollectionEditor>
+      <p className="text-sm text-ew-muted">
+        Setiap peserta mendapat sertifikat setelah menyelesaikan kuis. Skor dihitung dari persentase jawaban
         benar.
       </p>
-    </section>
+    </>
   );
 }

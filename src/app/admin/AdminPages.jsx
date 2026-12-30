@@ -36,7 +36,7 @@ import { useAdmin } from './adminStore';
 
 export function Title({ title, subtitle, action }) {
   return (
-    <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+    <div className="admin-title mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
       <div>
         <h1 className="text-[28px] font-extrabold tracking-tight text-ew-ink">{title}</h1>
         <p className="mt-1 text-ew-muted">{subtitle}</p>
@@ -47,7 +47,7 @@ export function Title({ title, subtitle, action }) {
 }
 
 export const Panel = ({ className = '', children }) => (
-  <div className={`rounded-2xl border border-ew-line bg-white ${className}`}>{children}</div>
+  <div className={`admin-panel rounded-2xl border border-ew-line bg-white ${className}`}>{children}</div>
 );
 
 export const inputCls = 'w-full rounded-xl border border-ew-line bg-white px-4 py-3 text-[15px] outline-none focus:border-ew-navy';
@@ -84,11 +84,11 @@ export function IconBtn({ label, onClick, danger, children }) {
   );
 }
 
-export function Modal({ title, onClose, children, footer, wide = false }) {
+export function Modal({ title, onClose, children, footer, wide = false, studio = false }) {
   return (
     <div role="dialog" aria-modal="true" aria-label={title} className="fixed inset-0 z-[90] flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-ew-ink/60" onClick={onClose} />
-      <div className={`animate-fade-slide relative max-h-[90vh] w-full ${wide ? 'max-w-2xl' : 'max-w-lg'} overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl`}>
+      <div className={studio ? "studio" : `animate-fade-slide relative max-h-[90vh] w-full ${wide ? 'max-w-2xl' : 'max-w-lg'} overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl`}>
         <div className="flex items-center justify-between">
           <h2 className="text-xl font-bold text-ew-ink">{title}</h2>
           <button type="button" onClick={onClose} aria-label="Tutup" className="rounded-lg p-1.5 hover:bg-ew-bg"><X className="h-5 w-5" /></button>
@@ -133,7 +133,7 @@ export function OverviewPage() {
     <>
       <Title title="Ringkasan" subtitle="Pantau pembayaran, akses pengguna, dan kesiapan produk."/>
       <div className="grid gap-5 xl:grid-cols-[1fr_1.2fr]">
-        <section className="flex min-w-0 flex-col justify-between gap-5 rounded-[20px] bg-ew-navy p-6 text-white">
+        <section className="admin-revenue flex min-w-0 flex-col justify-between gap-5 rounded-[20px] bg-ew-navy p-6 text-white">
           <div className="flex items-center justify-between gap-2 text-sm">
             <h2 className="flex items-center gap-2 font-semibold"><Wallet size={18} className="text-ew-yellow"/>Total pembayaran lunas</h2>
             <button onClick={()=>navigate('/admin/orders')} className="text-sm font-semibold text-ew-yellow hover:underline">Riwayat</button>

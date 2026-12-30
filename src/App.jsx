@@ -1,4 +1,7 @@
 import { useEffect, useState, lazy, Suspense } from 'react';
+import {Loading,NetworkProgress} from './app/Loading'
+import './app/fonts/font.css'
+import './app/dashboard.css'
 import { V1Page } from './variants/v1/V1Page';
 
 import { LoginPage } from './components/LoginPage';
@@ -63,7 +66,7 @@ function Protected({ path, search, area }) {
   if (!data)
     return (
       <p className="p-12 text-center" role="status">
-        Memeriksa sesi…
+        <Loading>Memeriksa sesi…</Loading>
       </p>
     );
   if (area === 'login')
@@ -77,7 +80,8 @@ function Protected({ path, search, area }) {
     );
   const Page = area === 'admin' ? AdminApp : MemberApp;
   return (
-    <Suspense fallback={<p className="p-10">Memuat dashboard…</p>}>
+    <Suspense fallback={<p className="p-10"><Loading>Memuat dashboard…</Loading></p>}>
+      <NetworkProgress/>
       <Page path={path} search={search} data={data} setData={setData} onLogout={logout} />
     </Suspense>
   );

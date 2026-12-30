@@ -124,7 +124,9 @@ export default async function (base, users) {
     await page.route('**/api/files/lesson', (route) =>
       route.fulfill({
         contentType: 'application/octet-stream',
-        body: process.env.LESSON_FILE ? readFileSync(process.env.LESSON_FILE) : `<html><body>
+        body: process.env.LESSON_FILE
+          ? readFileSync(process.env.LESSON_FILE)
+          : `<html><body>
           <header><div class="w"><div class="top"><h1>Rumus Excel</h1></div><input id="q"></div></header>
           <article><h3>1. SUM</h3><code>=SUM(D4:D303)</code>
           <button data-v="001" data-y="FarDiJcJ2dU">SUM</button>
@@ -142,23 +144,28 @@ export default async function (base, users) {
     const reader = page.locator('iframe[title="Rumus Excel"]');
     assert.deepEqual(await reader.boundingBox(), { x: 0, y: 72, width: 390, height: 772 });
     const shorts = 'https://www.youtube.com/embed/FarDiJcJ2dU**';
-    await page.route(shorts, route => route.fulfill({contentType:'text/html',body:'Video'}));
+    await page.route(shorts, (route) => route.fulfill({ contentType: 'text/html', body: 'Video' }));
     const player = page.waitForRequest(shorts);
     await lesson.locator('[data-y="FarDiJcJ2dU"]').first().click();
     assert.equal(await (await player).headerValue('referer'), base + '/');
     await page.locator('dialog[open] iframe').waitFor();
-    await page.getByRole('button',{name:'Tutup',exact:true}).click();
-    await page.locator('dialog[open] iframe').waitFor({state:'detached'});
+    await page.getByRole('button', { name: 'Tutup', exact: true }).click();
+    await page.locator('dialog[open] iframe').waitFor({ state: 'detached' });
     const tabs = page.context().pages().length;
     await lesson.locator('a.yt').first().click();
     await page.locator('dialog[open] iframe').waitFor();
     assert.equal(page.context().pages().length, tabs);
-    await page.getByRole('button',{name:'Tutup',exact:true}).click();
+    await page.getByRole('button', { name: 'Tutup', exact: true }).click();
     const practice = page.waitForEvent('download');
     await lesson.locator('a.un').first().click();
     const file = await practice;
     assert.equal(file.suggestedFilename(), '001 Latihan Rumus SUM.xlsx');
-    assert.equal(readFileSync(await file.path()).subarray(0,2).toString(), 'PK');
+    assert.equal(
+      readFileSync(await file.path())
+        .subarray(0, 2)
+        .toString(),
+      'PK',
+    );
     console.log('Workbook download OK');
     await page.unroute(shorts);
     console.log('Lesson Shorts OK');
@@ -245,6 +252,7 @@ export default async function (base, users) {
         await page.waitForTimeout(350);
         if (path === '/admin/access') {
           page.setDefaultTimeout(7000);
+          await capture('access-mobile');
           await page.getByRole('button', { name: 'Tambah File Akses' }).click();
           await page.getByRole('button', { name: /Kuis Bersertifikat/ }).click();
           await page.getByPlaceholder('Kuis Akuntansi').fill('Kuis Matematika');
@@ -269,6 +277,85 @@ export default async function (base, users) {
           );
           await page.getByText('Kuis Matematika', { exact: true }).waitFor();
           console.log('Quiz admin OK');
+          const button = (name) => page.getByRole('button', { name, exact: true });
+          await button('Edit Kuis Excel').click();
+          assert.equal(await page.locator('.record-list>button').count(), 30);
+          await capture('quiz-mobile');
+          await page.setViewportSize({ width: 1366, height: 960 });
+          await capture('quiz-desktop');
+          await page.locator('.record-list>button').nth(4).click();
+          const before = await page.getByPlaceholder('Tulis pertanyaan').inputValue();
+          page.once('dialog', (d) => d.accept());
+          await page.locator('.record').getByRole('button', { name: 'Hapus', exact: true }).click();
+          await button('Urungkan penghapusan soal').click();
+          assert.equal(await page.getByPlaceholder('Tulis pertanyaan').inputValue(), before);
+          page.once('dialog', (d) => d.accept());
+          await button('Batal').click();
+          let html;
+          const fileId = 'ae75ea5b-e054-4a08-a227-1d4bfe3777b0';
+          await page.route('**/api/admin/files', (route) => {
+            html = route.request().postDataBuffer();
+            return route.fulfill({ json: { fileId } });
+          });
+          await page.route('**/api/files/' + fileId, (route) =>
+            route.fulfill({ contentType: 'application/octet-stream', body: html }),
+          );
+          await button('Tambah File Akses').click();
+          await page.getByRole('button', { name: /Materi Interaktif/ }).click();
+          await page.getByPlaceholder('Ratusan Rumus Excel').fill('Karier');
+          await button('Pakai template').click();
+          await page.getByLabel('Judul materi', { exact: true }).fill('Membuat CV');
+          await page.getByLabel('Tautan unduhan', { exact: true }).fill('https://example.com/cv.xlsx');
+          await button('Tambah materi').click();
+          await page.getByLabel('Judul materi', { exact: true }).fill('Wawancara');
+          await button('Pratinjau').click();
+          const preview = page.frameLocator('iframe[title="Pratinjau materi"]');
+          await preview.getByText('2. Wawancara').waitFor();
+          assert.equal(await preview.locator('a.un').getAttribute('href'), 'https://example.com/cv.xlsx');
+          await button('Kembali ke editor').click();
+          await button('Simpan').click();
+          await button('Edit Karier').click();
+          await page.locator('.record-list>button').first().waitFor();
+          assert.equal(await page.getByLabel('Judul materi', { exact: true }).inputValue(), 'Membuat CV');
+          if (process.env.LESSON_FILE) {
+            page.once('dialog', (d) => d.accept());
+            await page.locator('.studio input[type="file"]').setInputFiles(process.env.LESSON_FILE);
+            await page.locator('.record-list>button').nth(99).waitFor();
+            await capture('excel-editor');
+            await button('25 tanpa video').click();
+            assert.equal(await page.locator('.record-list>button').count(), 25);
+            await page.locator('.studio').getByRole('button', { name: 'Tampilkan semua' }).click();
+            await page.getByLabel('Tautan unduhan', { exact: true }).fill('https://example.com/custom.xlsx');
+            await page.getByLabel('Judul materi', { exact: true }).fill('SUM baru');
+            await button('Pratinjau').click();
+            await preview.getByText('1. SUM baru', { exact: true }).waitFor();
+            assert.equal(
+              await preview.locator('a.un').first().getAttribute('href'),
+              'https://example.com/custom.xlsx',
+            );
+            await capture('excel-preview');
+            await button('Simpan').click();
+            await button('Edit Karier').click();
+            await page.locator('.record-list>button').nth(99).waitFor();
+            assert.equal(await page.getByLabel('Judul materi', { exact: true }).inputValue(), 'SUM baru');
+          }
+          await button('Batal').click();
+          await page.setViewportSize({ width: 390, height: 844 });
+          await button('Tambah File Akses').click();
+          await page.getByRole('button', { name: /Materi Interaktif/ }).click();
+          await page.locator('.studio input[type=file]').setInputFiles({
+            name: 'halaman.html',
+            mimeType: 'text/html',
+            buffer: Buffer.from(
+              '<!doctype html><html lang="id"><body><h1>Jurnal</h1><a href="https://example.com/a">Unduh</a></body></html>',
+            ),
+          });
+          await page.locator('.studio textarea').nth(1).fill('Jurnal umum');
+          await button('Pratinjau').click();
+          await preview.getByText('Jurnal umum', { exact: true }).waitFor();
+          page.once('dialog', (d) => d.accept());
+          await button('Batal').click();
+          console.log('Lesson editor OK');
         }
         if (path === '/admin') {
           await capture('admin-mobile');

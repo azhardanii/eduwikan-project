@@ -23,7 +23,7 @@ import { StudyArt } from './StudyArt';
 import { ACCESS_ICON, accessPath } from './AccessPages';
 
 function Cover({ items }) {
-  const type = ['career', 'video', 'template', 'pdf'].find((type) =>
+  const type = ['career', 'interactive', 'video', 'template', 'quiz', 'pdf'].find((type) =>
     items.some((item) => item.type === type),
   );
   const Icon = ACCESS_ICON[type] || BookOpen;
@@ -72,7 +72,7 @@ function Library({ catalog = false }) {
           ))}
         </div>
       </div>
-      <div className="divide-y divide-ew-line overflow-hidden rounded-[20px] border border-ew-line bg-white">
+      <div className="library divide-y divide-ew-line overflow-hidden rounded-[20px] border border-ew-line bg-white">
         {visible.map((product) => {
           const has = owned.includes(product.id);
           const items = product.accessIds.map((id) => access.find((a) => a.id === id)).filter(Boolean);
@@ -130,7 +130,7 @@ function Library({ catalog = false }) {
                   ) : (
                     <a
                       {...linkProps(to)}
-                      className="text-sm font-bold text-ew-navy underline underline-offset-4"
+                      className="rounded-lg bg-ew-navy-soft px-3 py-2 text-sm font-bold text-ew-navy"
                     >
                       Lihat isi
                     </a>
@@ -195,7 +195,7 @@ export function BerandaPage() {
     <div className="space-y-7">
       <section
         className="relative isolate flex min-h-[200px] items-center overflow-hidden rounded-[22px] bg-ew-navy px-6 py-7 text-white sm:min-h-[222px] sm:px-9"
-        style={{ backgroundImage: 'linear-gradient(105deg,#0a2148,#163774)' }}
+        style={{ backgroundImage: 'radial-gradient(ellipse at 90% 110%,#147382,transparent 55%),linear-gradient(110deg,#0a2148,#184789)' }}
       >
         <StudyArt />
         <div className="relative min-w-0 sm:w-[56%]">

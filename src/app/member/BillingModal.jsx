@@ -1,3 +1,4 @@
+import {Loading} from '../Loading'
 import { useEffect, useRef, useState } from 'react';
 import {
   Check,
@@ -74,7 +75,7 @@ function Payment({ order, busy, check, cancel }) {
       {expired ? (
         <p>Waktu pembayaran habis. Periksa status sebelum membuat tagihan baru.</p>
       ) : order.awaitingCode ? (
-        <p role="status">Menyiapkan kode pembayaran…</p>
+        <Loading>Menyiapkan kode pembayaran…</Loading>
       ) : (
         <>
           <div className="flex flex-wrap items-center justify-between gap-2 text-left text-sm">
@@ -366,7 +367,7 @@ export function BillingModal({ product, onClose }) {
                   <p className="text-sm text-ew-muted" role="status">
                     {methods
                       ? 'Metode pembayaran belum tersedia. Tutup dan buka kembali untuk mencoba lagi.'
-                      : 'Memuat metode pembayaran…'}
+                      : <Loading>Memuat metode pembayaran…</Loading>}
                   </p>
                 )}
               </fieldset>
@@ -392,7 +393,7 @@ export function BillingModal({ product, onClose }) {
               disabled={busy || !method}
             >
               <LockKeyhole size={17} />
-              {busy ? 'Menyiapkan tagihan…' : 'Bayar ' + formatRupiah(product.price)}
+              {busy ? <Loading>Menyiapkan tagihan…</Loading> : 'Bayar ' + formatRupiah(product.price)}
             </button>
           </footer>
         )}

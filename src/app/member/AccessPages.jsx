@@ -1,3 +1,5 @@
+import {Loading} from '../Loading'
+import {track} from '../pending'
 import { Quiz } from './Quiz';
 import { api } from '../session';
 import { useEffect, useRef, useState } from 'react';
@@ -107,9 +109,13 @@ function NotReady({ text }) {
 }
 
 function YouTubePlayer({ src, title }) {
+  const [loaded,setLoaded]=useState('');
   // YouTube requires the site origin (error 153). Keep no-referrer elsewhere.
   return (
+    <div className="relative h-full w-full bg-slate-950">
+    {loaded!==src&&<div className="absolute inset-0 grid place-items-center text-white pointer-events-none"><Loading>Memuat video…</Loading></div>}
     <iframe
+      onLoad={()=>setLoaded(src)}
       key={src}
       referrerPolicy="strict-origin-when-cross-origin"
       src={src}
@@ -118,6 +124,7 @@ function YouTubePlayer({ src, title }) {
       allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
       allowFullScreen
     />
+    </div>
   );
 }
 
@@ -236,7 +243,8 @@ function TemplateView({ item }) {
   );
 }
 
-function InteractiveViewer({ fileId, title }) {
+export function InteractiveViewer({ fileId, title, source }) {
+  const [ready,setReady]=useState(false);
   const reader = useRef(null);
   const dialog = useRef(null);
   const [videoId, setVideoId] = useState(null);
@@ -244,14 +252,15 @@ function InteractiveViewer({ fileId, title }) {
     async function lessonAction(event) {
       if (!reader.current || event.source !== reader.current.contentWindow || event.origin !== 'null') return;
       const data = event.data;
+      if (data?.type === 'lesson-ready') {setReady(true);return;}
       if (data?.type === 'lesson-practice') {
         if (!navigator.userActivation.isActive ||
             typeof data.name !== 'string' || !/^(?:00[1-9]|0[1-9][0-9]|100) Latihan Rumus [A-Z0-9]{1,32}\.xlsx$/.test(data.name) ||
             typeof data.task !== 'string' || data.task.length > 300 ||
             typeof data.formula !== 'string' || data.formula.length > 1000) return;
         try {
-          const { workbook } = await import('./excelPractice');
-          const url = URL.createObjectURL(await workbook(data));
+          const file = await track(async()=> (await import('./excelPractice')).workbook(data));
+          const url = URL.createObjectURL(file);
           const link = document.createElement('a');
           link.download = data.name;
           link.href = url;
@@ -269,20 +278,23 @@ function InteractiveViewer({ fileId, title }) {
     window.addEventListener('message', lessonAction);
     return () => window.removeEventListener('message', lessonAction);
   }, []);
-  const [html, setHtml] = useState(null);
+  const [html, setHtml] = useState(source ?? null);
   useEffect(() => {
+    if (source != null) return;
     let active = true;
     api('/files/' + fileId)
       .then((blob) => blob.text())
       .then((text) => { if (active) setHtml(text); })
       .catch(() => { if (active) setHtml(''); });
     return () => { active = false; };
-  }, [fileId]);
+  }, [fileId,source]);
 
-  if (html === null) return <p>Memuat materi…</p>;
+  if (html === null) return <div className="grid h-full place-items-center"><Loading>Memuat materi…</Loading></div>;
   if (!html) return <NotReady text="Materi gagal dibuka. Coba muat ulang halaman." />;
   return (
     <>
+      <div className="relative h-full">
+      {!ready&&<div className="absolute inset-0 grid place-items-center bg-white pointer-events-none"><Loading>Menyiapkan halaman…</Loading></div>}
       <iframe
         ref={reader}
         title={title}
@@ -292,11 +304,12 @@ function InteractiveViewer({ fileId, title }) {
         className="block h-full w-full bg-white"
         onLoad={(event) => {
           const frame = event.currentTarget;
-          if (frame.dataset.sent) return;
+          if (frame.dataset.sent) { setReady(true); return; }
           frame.dataset.sent = 'true';
           frame.contentWindow.postMessage(html, '*');
         }}
       />
+      </div>
       <dialog
         ref={dialog}
         aria-label="Video pembahasan"
@@ -306,7 +319,7 @@ function InteractiveViewer({ fileId, title }) {
       >
         <div className="flex items-center justify-between gap-2 px-4 py-3 text-sm font-bold">
           {videoId && <a href={`https://www.youtube.com/shorts/${videoId}`} target="_blank" rel="noopener noreferrer" className="text-ew-yellow">Buka di YouTube</a>}
-          <button onClick={() => dialog.current.close()}>Tutup</button>
+          <button type="button" onClick={() => dialog.current.close()}>Tutup</button>
         </div>
         <div className="aspect-[9/16] w-full bg-black">
           {videoId && <YouTubePlayer title="Video pembahasan" src={`https://www.youtube.com/embed/${videoId}?autoplay=1&playsinline=1&rel=0`} />}

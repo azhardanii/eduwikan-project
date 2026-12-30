@@ -31,7 +31,10 @@ const NAV = [
 ];
 
 export function AdminApp({ path, onLogout, data, setData }) {
+  const [writing, setWriting] = useState(false);
   const mutate = async (kind, key, value) => {
+    if (writing) return false;
+    setWriting(true);
     try {
       await api('/admin/' + kind + '/' + key, value ? 'PUT' : 'DELETE', value);
       setData(await api('/admin'));
@@ -40,6 +43,8 @@ export function AdminApp({ path, onLogout, data, setData }) {
     } catch (err) {
       showToast(err.message);
       return false;
+    } finally {
+      setWriting(false);
     }
   };
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -105,7 +110,7 @@ export function AdminApp({ path, onLogout, data, setData }) {
 
   return (
     <AdminContext.Provider value={{ ...data, mutate, showToast, navigate }}>
-      <div className="flex min-h-screen bg-ew-bg font-sans text-ew-ink">
+      <div className="dashboard flex min-h-screen bg-ew-bg font-sans text-ew-ink">
         <aside className="sticky top-0 hidden h-screen w-[260px] shrink-0 lg:block">{sidebar}</aside>
         {mobileOpen && (
           <div className="fixed inset-0 z-50 lg:hidden">
@@ -126,11 +131,22 @@ export function AdminApp({ path, onLogout, data, setData }) {
               >
                 <Menu className="h-6 w-6" />
               </button>
-              <p className="font-semibold text-ew-ink">Eduwikan · Admin</p>
+              <p className="font-semibold text-ew-ink">
+                Eduwikan <span className="text-ew-muted font-normal">/ Admin</span>
+              </p>
             </div>
-            <p className="max-w-[40%] truncate text-sm text-ew-muted">{data.member.name}</p>
+            <div className="flex min-w-0 items-center gap-3 text-sm font-semibold">
+              <span className="truncate">{data.member.name}</span>
+              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-ew-navy text-ew-yellow">
+                {data.member.name.charAt(0).toUpperCase()}
+              </span>
+            </div>
           </header>
-          <main className="mx-auto w-full max-w-[1240px] flex-1 px-4 py-7 sm:px-6 sm:py-8">
+          <main
+            aria-busy={writing}
+            inert={writing ? '' : undefined}
+            className="mx-auto w-full max-w-[1240px] flex-1 px-4 py-7 sm:px-6 sm:py-8"
+          >
             <Page key={current.to} />
           </main>
         </div>

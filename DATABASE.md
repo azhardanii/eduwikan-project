@@ -63,6 +63,10 @@ Tambahkan materi di **File Akses**, lalu pilih dan urutkan materi di **Produk & 
 
 **Materi Interaktif** menerima satu dokumen HTML. Sertakan gambar di dalam file atau gunakan URL HTTPS lengkap. Halaman berjalan dalam iframe terisolasi.
 
+Di **File Akses → Materi Interaktif**, pilih **Pakai template** untuk membuat topik baru. Isi bagian, judul, penjelasan, video YouTube dan URL unduhan sesuai kebutuhan. Nama bagian yang sama mengelompokkan materi. Gunakan **Tampilan halaman** untuk mengubah judul dan warna. Periksa **Pratinjau** sebelum menyimpan.
+
+**Kelola materi** dapat membaca daftar rumus dan gambar dari format asli Ratusan Rumus Excel, termasuk file lama di bucket privat. Editor menyimpan perubahan sebagai versi HTML baru. Jika file menggunakan struktur khusus, gunakan editor teks dan tautan statis atau editor kode. Jangan menghapus metadata edu-topic dari halaman keluaran template. Perubahan pada satu file akses berlaku di semua produk yang menggunakannya.
+
 **Kuis Bersertifikat** memakai empat pilihan dan satu kunci per soal. Kosongkan jumlah soal untuk memakai seluruh bank soal dan kosongkan durasi untuk kuis tanpa batas waktu. Migrasi 202612300001_quiz menambahkan Kuis Excel satu kali tanpa mengubah isi produk yang sudah dijual. Tautkan kuis ke produk yang diinginkan lewat **Produk & Harga**.
 
 Server menghitung persentase jawaban benar dan membulatkannya ke bilangan bulat terdekat. Setiap penyelesaian tersimpan di QuizAttempt beserta data penerbitan sertifikat. Halaman **Sertifikat Saya** membuat ulang PNG dan PDF dari data ini. Simpan juga versi aset sertifikat di repositori saat mencadangkan aplikasi. QR mengarah ke alamat publik /api/certificates/{id} pada domain tempat sertifikat diunduh. Pertahankan akses ke alamat itu jika berganti domain.

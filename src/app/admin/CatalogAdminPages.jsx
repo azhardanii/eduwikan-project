@@ -1,5 +1,8 @@
-import { newQuestion, QuizEditor } from './QuizEditor';
-import { useMemo, useRef, useState } from 'react';
+import {LessonEditor,lessonSource} from './LessonEditor'
+import {lessonError} from './lessonDocument'
+import {Loading} from '../Loading'
+import { questionError,newQuestion, QuizEditor } from './QuizEditor';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Award,
   AlertTriangle,
@@ -293,7 +296,7 @@ export function ProductsPage() {
  * ========================================================================= */
 
 /** Pick a document; keeps the File in form state until Simpan. */
-function DocumentInput({ current, pending, onPick, page = false, label = page ? 'File materi' : 'File PDF' }) {
+function DocumentInput({ current, pending, onPick, label = 'File PDF' }) {
   const ref = useRef(null);
   const [error, setError] = useState('');
   const shown = pending ? { name: pending.name, size: pending.size } : current;
@@ -307,28 +310,27 @@ function DocumentInput({ current, pending, onPick, page = false, label = page ? 
       >
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-rose-50 text-rose-600">{shown ? <FileText className="h-5 w-5" /> : <Upload className="h-5 w-5" />}</span>
         <span className="min-w-0">
-          <span className="block truncate font-semibold text-ew-ink">{shown ? shown.name : page ? 'Pilih file materi' : 'Pilih file PDF'}</span>
+          <span className="block truncate font-semibold text-ew-ink">{shown ? shown.name : 'Pilih file PDF'}</span>
           <span className="text-sm text-ew-muted">{shown ? `${formatBytes(shown.size)} · klik untuk ganti` : `Maksimal ${formatBytes(MAX_PDF_BYTES)}`}</span>
         </span>
       </button>
       <input
         ref={ref}
         type="file"
-        accept={page ? '.html,.htm,text/html' : 'application/pdf'}
+        accept="application/pdf"
         className="hidden"
         onChange={(e) => {
           const file = e.target.files?.[0];
           e.target.value = '';
           if (!file) return;
-          if (page && !/\.html?$/i.test(file.name)) return setError('Pilih file .html atau .htm.');
-          if (!page && file.type !== 'application/pdf') return setError('File-nya harus PDF.');
+          if (file.type !== 'application/pdf') return setError('File-nya harus PDF.');
           if (file.size > MAX_PDF_BYTES) return setError(`Ukurannya kebesaran (maks ${formatBytes(MAX_PDF_BYTES)}).`);
           setError('');
           onPick(file);
         }}
       />
       {error && <p className="mt-1.5 text-xs font-medium text-rose-600">{error}</p>}
-      <p className="mt-1.5 text-xs text-ew-muted">{page ? 'Unggah satu file .html dengan aset tertanam atau tautan lengkap.' : 'Isinya tampil langsung di dashboard member, tanpa perlu download.'}</p>
+      <p className="mt-1.5 text-xs text-ew-muted">Isinya tampil langsung di dashboard member, tanpa perlu download.</p>
     </div>
   );
 }
@@ -342,7 +344,7 @@ function LinkStatus({ ok, okText, badText }) {
 const TYPE_CHOICES = [
   ['video', PlayCircle, 'Video Course', 'Kumpulan video YouTube (Unlisted) yang ditonton berurutan.'],
   ['quiz', Award, 'Kuis Bersertifikat', 'Tambahkan soal dan kunci jawaban. Skor dan sertifikat dibuat otomatis.'],
-  ['interactive', FileText, 'Materi Interaktif', 'Member langsung membuka halaman yang kamu buat.'],
+  ['interactive', FileText, 'Materi Interaktif', 'Gunakan template berisi video, penjelasan dan unduhan, atau unggah HTML sendiri.'],
   ['pdf', FileText, 'PDF', 'Upload PDF, isinya tampil langsung di dashboard member.'],
   ['template', FileSpreadsheet, 'Template Sheet', 'Link Google Sheets yang otomatis dibuat salinan, plus tutorial PDF atau video.'],
 ];
@@ -361,6 +363,20 @@ function AccessModal({ initial, onSave, onClose }) {
   const [form, setForm] = useState(initial);
   const [pendingFile, setPendingFile] = useState(null);
   const [pendingTutorialPdf, setPendingTutorialPdf] = useState(null);
+  const [draft,setDraft]=useState(null);
+  const [locate,setLocate]=useState(null);
+  const [failure,setFailure]=useState('');
+  const [dirty,setDirty]=useState(false);
+  const studio=['quiz','interactive'].includes(form?.type);
+  useEffect(()=>{
+    if(!studio || !(dirty||draft?.dirty))return;
+    const protect=e=>{e.preventDefault(); e.returnValue=''};
+    window.addEventListener('beforeunload',protect);
+    return ()=>window.removeEventListener('beforeunload',protect)
+  },[studio,dirty,draft?.dirty]);
+  function close(){
+    if(!saving && (!studio || !(dirty||draft?.dirty)||confirm('Tutup editor dan buang perubahan yang belum disimpan?')))onClose()
+  }
   const [saving, setSaving] = useState(false);
   const [typeChosen, setTypeChosen] = useState(Boolean(initial?.type));
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
@@ -373,16 +389,29 @@ function AccessModal({ initial, onSave, onClose }) {
 
   const submit = async (e) => {
     e.preventDefault();
+    if(saving)return;
+    setFailure('');
     setSaving(true);
     try {
       const next = { ...form };
-      if (next.type === "quiz") {
-        const index = next.questions.findIndex(q => !q.s.trim() || q.o.some(o => !o.trim()) || new Set(q.o.map(o => o.trim())).size !== 4);
-        if (index >= 0) throw Error("Lengkapi soal " + (index + 1) + " dengan empat pilihan berbeda.");
+      if (studio) {
+        const rows=next.questions||draft?.topic?.items||[];
+        const issue=next.type==='quiz'?questionError:lessonError;
+        const index=rows.findIndex(issue);
+        if(index>=0){
+          setLocate({index});
+          throw Error((next.type==='quiz'?'Soal ':'Materi ')+(index+1)+' · '+issue(rows[index]));
+        }
       }
       if (next.type === 'interactive') {
-        if (pendingFile) next.page = await saveFile(new File([pendingFile], pendingFile.name, { type: 'text/html' }));
-        if (!next.page) throw Error('Pilih file materi dulu.');
+        if(draft?.dirty || (draft?.topic&&dirty)){
+          const source=lessonSource(draft,next);
+          if(!/<html[\s>]/i.test(source))throw Error('Dokumen HTML belum lengkap.');
+          const file=new File([source],draft.name,{type:'text/html'});
+          if(file.size>MAX_PDF_BYTES)throw Error('Materi melebihi batas 25 MB.');
+          next.page=await saveFile(file);
+        }
+        if(!next.page)throw Error('Pakai template atau unggah file materi terlebih dahulu.');
       }
       if (next.type === 'pdf' && pendingFile) {
         next.pdf = await saveFile(pendingFile);
@@ -394,7 +423,7 @@ function AccessModal({ initial, onSave, onClose }) {
       }
       if (next.type === 'video') next.videos = next.videos.filter((v) => v.title.trim() || v.url.trim());
       await onSave(next);
-    }catch(error){window.alert(error.message)
+    }catch(error){setFailure(error.message)
     } finally {
       setSaving(false);
     }
@@ -426,24 +455,27 @@ function AccessModal({ initial, onSave, onClose }) {
 
   return (
     <Modal
-      wide
+      wide studio={studio}
       title={`${initial?.id ? 'Edit' : 'Tambah'} ${ACCESS_TYPES[form.type].label}`}
-      onClose={onClose}
+      onClose={close}
       footer={
         <>
-          <button type="button" onClick={onClose} className="rounded-xl border border-ew-line px-5 py-2.5 font-semibold">Batal</button>
-          <button type="submit" form="access-form" disabled={saving} className="rounded-xl bg-ew-navy px-5 py-2.5 font-semibold text-white disabled:opacity-60">{saving ? 'Menyimpan...' : 'Simpan'}</button>
+          {failure&&<span role="alert" className="mr-auto self-center text-sm text-rose-700">{failure}</span>}
+          <button type="button" onClick={close} className="rounded-xl border border-ew-line px-5 py-2.5 font-semibold">Batal</button>
+          <button type="submit" form="access-form" disabled={saving || (form.type==='interactive' && !draft)} className="rounded-xl bg-ew-navy px-5 py-2.5 font-semibold text-white disabled:opacity-60">{saving ? <Loading>Menyimpan…</Loading> : 'Simpan'}</button>
         </>
       }
     >
-      <form id="access-form" onSubmit={submit} className="space-y-4">
+      <form aria-busy={saving} inert={saving?'':undefined} id="access-form" onChange={e=>{setFailure('');if(e.target.type!=='search'&&e.target.type!=='file')setDirty(true)}} onSubmit={submit} className="space-y-4">
+        <div className={studio?"studio-meta":"space-y-4"}>
         <label className="block text-sm font-semibold text-ew-ink">Judul
           <input required value={form.title} onChange={set('title')} placeholder={form.type === 'quiz' ? 'Kuis Akuntansi' : form.type === 'interactive' ? 'Ratusan Rumus Excel' : form.type === 'video' ? 'Video Excel Rumus dari 0' : form.type === 'pdf' ? 'Modul Excel' : 'Template Rekap Absensi'} className={`${inputCls} mt-1.5`} />
         </label>
         <label className="block text-sm font-semibold text-ew-ink">Deskripsi singkat
-          <textarea rows={2} value={form.description} onChange={set('description')} className={`${inputCls} mt-1.5`} />
+          <textarea rows={studio?1:2} value={form.description} onChange={set('description')} className={`${inputCls} mt-1.5`} />
         </label>
 
+        </div>
         {form.type === 'video' && (
           <div>
             <p className="text-sm font-semibold text-ew-ink">Daftar video</p>
@@ -471,8 +503,8 @@ function AccessModal({ initial, onSave, onClose }) {
           </div>
         )}
 
-        {form.type === 'quiz' && <QuizEditor form={form} setForm={setForm} />}
-        {form.type === 'interactive' && <DocumentInput page current={form.page} pending={pendingFile} onPick={setPendingFile} />}
+        {form.type === 'quiz' && <QuizEditor form={form} setForm={next=>{setDirty(true);setForm(next)}} locate={locate} />}
+        {form.type === 'interactive' && <LessonEditor draft={draft} setDraft={setDraft} form={form} locate={locate} />}
         {form.type === 'pdf' && <DocumentInput current={form.pdf} pending={pendingFile} onPick={setPendingFile} />}
 
         {form.type === 'template' && (
@@ -518,67 +550,65 @@ export function AccessPage() {
   const [editing, setEditing] = useState(null);
   const [deleting, setDeleting] = useState(null);
   const q = query.trim().toLowerCase();
-  const rows = access.filter((a) => (type === 'all' || a.type === type) && (!q || a.title.toLowerCase().includes(q)));
   const usedIn = useMemo(() => {
-    const map = {};
+    const map = Object.create(null);
     products.forEach((p) => p.accessIds.forEach((id) => { (map[id] ||= []).push(p.short || p.title); }));
     return map;
   }, [products]);
-  const incomplete = access.filter((a) => missingParts(a).length > 0).length;
-
+  const [scope, setScope] = useState('all');
+  const groups = [
+    ['all', 'Semua', () => true],
+    ['linked', 'Di produk', (a) => !!usedIn[a.id]],
+    ['free', 'Belum ditautkan', (a) => !usedIn[a.id]],
+    ['draft', 'Belum lengkap', (a) => missingParts(a).length > 0],
+  ];
+  const filtered = access.filter((a) => (type === 'all' || a.type === type) &&
+    (!q || [a.title, ACCESS_TYPES[a.type].label, ...(usedIn[a.id] || [])].join(' ').toLowerCase().includes(q)));
+  const rows = filtered.filter(groups.find(([key]) => key === scope)[2]);
   return (
     <>
       <Title
         title="File Akses"
-        subtitle="Buat materi atau kuis di sini, lalu tautkan ke produk lewat menu Produk & Harga."
-        action={<YellowBtn onClick={() => setEditing('new')}><Plus className="h-4 w-4" /> Tambah File Akses</YellowBtn>}
+        subtitle="Kelola materi dan kuis di sini. Tautkan ke produk lewat Produk & Harga."
+        action={<YellowBtn onClick={() => setEditing('new')}><Plus size={18}/>Tambah File Akses</YellowBtn>}
       />
-      {incomplete > 0 && (
-        <p className="mb-5 flex items-center gap-2 rounded-2xl border border-amber-200 bg-amber-50/80 px-4 py-3 text-sm text-ew-ink">
-          <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" /> {incomplete} file akses belum lengkap. Member akan lihat “lagi disiapin admin” di bagian yang kosong.
-        </p>
-      )}
-      <div className="mb-5 flex flex-col gap-3 md:flex-row">
-        <SearchBox value={query} onChange={setQuery} placeholder="Cari file akses..." />
-        <select value={type} onChange={(e) => setType(e.target.value)} aria-label="Filter jenis" className={`${inputCls} md:w-52`}>
-          <option value="all">Semua jenis</option>
-          {Object.entries(ACCESS_TYPES).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
-        </select>
-      </div>
-      <Panel className="divide-y divide-ew-line">
+      <Panel className="access-library">
+        <div className="library-tools">
+          <SearchBox value={query} onChange={setQuery} placeholder="Cari judul, jenis, atau produk" />
+          <select value={type} onChange={(e) => setType(e.target.value)} aria-label="Filter jenis" className={`${inputCls} md:w-56`}>
+            <option value="all">Semua jenis</option>
+            {Object.entries(ACCESS_TYPES).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
+          </select>
+        </div>
+        <div className="scope-switch" aria-label="Status file akses">
+          {groups.map(([key,label,match])=><button key={key} aria-pressed={scope===key} onClick={()=>setScope(key)}>
+            {label} <span>{filtered.filter(match).length}</span>
+          </button>)}
+        </div>
         {rows.map((a) => {
           const Icon = TYPE_ICON[a.type];
           const missing = missingParts(a);
           return (
-            <div key={a.id} className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex min-w-0 items-start gap-3.5">
-                <span className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-ew-bg text-ew-ink"><Icon className="h-5 w-5" /></span>
-                <div className="min-w-0">
-                  <p className="text-lg font-semibold text-ew-ink">{a.title}</p>
-                  <div className="mt-1.5 flex flex-wrap gap-1.5">
-                    <Tag tone={TYPE_TONE[a.type]}>{ACCESS_TYPES[a.type].label}</Tag>
-                    {a.type !== 'career' && a.type !== 'interactive' && <Tag>{accessMeta(a)}</Tag>}
-                    {missing.length > 0 ? missing.map((m) => <Tag key={m} tone="red">{m}</Tag>) : a.type !== 'career' && <Tag tone="green"><Check className="mr-0.5 inline h-3 w-3" />Lengkap</Tag>}
-                  </div>
-                  <p className="mt-1.5 text-sm text-ew-muted">
-                    {usedIn[a.id] ? `Dipakai di: ${usedIn[a.id].join(', ')}` : 'Belum dipasang ke produk mana pun'}
-                  </p>
-                </div>
+            <article className="access-line" key={a.id}>
+              <div className={'access-symbol '+a.type}><Icon size={21}/></div>
+              <div className="min-w-0">
+                <h2 className="font-bold break-words">{a.title}</h2>
+                <p>{ACCESS_TYPES[a.type].label}{a.type === 'quiz' ? ' · '+a.questions.length+' soal' : a.type==='video'?' · '+a.videos.length+' video':''}</p>
+                {missing.length>0&&<p className="text-amber-800">{missing.join(' · ')}</p>}
               </div>
-              <div className="flex shrink-0">
-                {a.builtIn ? (
-                  <span className="px-2 text-sm text-ew-muted">Fitur bawaan</span>
-                ) : (
-                  <>
-                    <IconBtn label={`Edit ${a.title}`} onClick={() => setEditing(a)}><Pencil className="h-4 w-4" /></IconBtn>
-                    <IconBtn danger label={`Hapus ${a.title}`} onClick={() => setDeleting(a)}><Trash2 className="h-4 w-4" /></IconBtn>
-                  </>
-                )}
+              <div className="access-owner">{usedIn[a.id]?.join(', ') || 'Belum ditautkan'}</div>
+              <div className="access-actions">
+                {a.builtIn ? <span className="text-sm text-ew-muted">Fitur bawaan</span> : <>
+                  <button className="manage-access" aria-label={'Edit '+a.title} onClick={()=>setEditing(a)}>
+                    <Pencil size={15}/>{a.type==='quiz'?'Kelola soal':a.type==='interactive'?'Kelola materi':'Edit'}
+                  </button>
+                  <IconBtn danger label={`Hapus ${a.title}`} onClick={() => setDeleting(a)}><Trash2 size={17}/></IconBtn>
+                </>}
               </div>
-            </div>
+            </article>
           );
         })}
-        {rows.length === 0 && <p className="px-5 py-10 text-center text-ew-muted">Nggak ada file akses yang cocok.</p>}
+        {!rows.length && <div className="p-8 text-center text-ew-muted">File akses tidak ditemukan. <button className="font-bold text-ew-navy" onClick={()=>{setQuery('');setScope('all');setType('all')}}>Tampilkan semua</button></div>}
       </Panel>
 
       {editing && (

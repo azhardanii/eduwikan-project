@@ -59,7 +59,7 @@ export function Toast({ message }) {
   return (
     <div
       role="status"
-      className="animate-fade-slide fixed bottom-6 left-1/2 z-[95] -translate-x-1/2 rounded-xl bg-ew-ink px-4 py-2.5 text-sm font-semibold text-white shadow-lg"
+      className="pointer-events-none animate-fade-slide fixed bottom-24 sm:bottom-6 left-1/2 z-[95] -translate-x-1/2 rounded-xl bg-ew-ink px-4 py-2.5 text-sm font-semibold text-white shadow-lg"
     >
       {message}
     </div>

@@ -1,3 +1,5 @@
+import {Loading} from '../Loading'
+import {track} from '../pending'
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../session';
 import { linkProps } from '../../router';
@@ -51,7 +53,7 @@ function Certificate({ data }) {
           src={preview}
         />
       ) : (
-        !error && <p>Menyiapkan sertifikat…</p>
+        !error && <Loading>Menyiapkan sertifikat…</Loading>
       )}
       {error && <p role="alert">{error}</p>}
       <div className="flex flex-wrap gap-2">
@@ -60,7 +62,7 @@ function Certificate({ data }) {
             key={t}
             disabled={!canvas}
             className={t === 'PDF' ? primary : secondary}
-            onClick={() => download(t)}
+            onClick={() => track(()=>download(t))}
           >
             Unduh {t}
           </button>
@@ -81,7 +83,7 @@ export function Certificates() {
     <div className="space-y-4">
       <h1 className="text-3xl font-extrabold">Sertifikat Saya</h1>
       {list === undefined ? (
-        <p>Memuat sertifikat…</p>
+        <Loading>Memuat sertifikat…</Loading>
       ) : !list ? (
         <p role="alert">Sertifikat gagal dimuat. Muat ulang halaman.</p>
       ) : !list.length ? (
@@ -240,7 +242,7 @@ export function Quiz({ item }) {
         </p>
         {message}
         <button className={primary} disabled={!name.trim() || busy} onClick={start}>
-          Mulai kuis
+          {busy?<Loading>Memulai…</Loading>:"Mulai kuis"}
         </button>
       </section>
     );
@@ -293,7 +295,7 @@ export function Quiz({ item }) {
         </button>
         {remaining === 0 || (index === questions.length - 1 && !left) ? (
           <button className={primary} disabled={busy} onClick={finish}>
-            Kumpulkan
+            {busy?<Loading>Menghitung skor…</Loading>:"Kumpulkan"}
           </button>
         ) : (
           <button
