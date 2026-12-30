@@ -45,22 +45,26 @@ app.get('/api/reader', (_req, res) => {
       if (event.source !== parent || event.origin !== location.origin || typeof event.data !== 'string') return;
       document.open();
       // The Excel catalog normally opens YouTube inside its own sandboxed dialog.
-      // Delegate only the video ID so the dashboard can host a first-party player.
+      // Forward video IDs and exercise descriptions to the dashboard.
       document.addEventListener('click', click => {
-        const button = click.target.closest('button[data-v][data-y]');
-        if (!button || !/^[a-zA-Z0-9_-]{11}$/.test(button.dataset.y)) return;
+        const target = click.target.closest('button[data-v][data-y], a.yt, a.un[download][href^="latihan/"]');
+        if (!target) return;
+        const card = target.closest('article');
+        const video = target.dataset.y || card?.querySelector('button[data-y]')?.dataset.y;
+        const exercise = target.matches('a.un[download]');
+        if (!click.isTrusted) return;
+        if (exercise) {
+          if (!card || !card.querySelector('code')) return;
+        } else if (!/^[a-zA-Z0-9_-]{11}$/.test(video)) return;
         click.preventDefault();
         click.stopImmediatePropagation();
-        parent.postMessage({ type: 'lesson-short', id: button.dataset.y }, event.origin);
+        parent.postMessage(exercise ? {
+          type: 'lesson-practice',
+          name: target.download,
+          task: card.querySelector('h3')?.textContent,
+          formula: card.querySelector('code').textContent,
+        } : { type: 'lesson-short', id: video }, event.origin);
       }, true);
-      document.addEventListener('DOMContentLoaded', () => {
-        const intro = document.querySelector('header > .w > .top');
-        if (intro?.querySelector('h1') && document.querySelector('#m button[data-v][data-y]') &&
-            document.querySelector('dialog #yf') && document.querySelector('header #q')) {
-          intro.nextElementSibling?.style.setProperty('margin-top', '0');
-          intro.remove();
-        }
-      }, { once: true });
       document.write(event.data);
       document.close();
     });

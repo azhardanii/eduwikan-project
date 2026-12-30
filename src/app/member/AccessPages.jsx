@@ -241,15 +241,33 @@ function InteractiveViewer({ fileId, title }) {
   const dialog = useRef(null);
   const [videoId, setVideoId] = useState(null);
   useEffect(() => {
-    function playShort(event) {
+    async function lessonAction(event) {
       if (!reader.current || event.source !== reader.current.contentWindow || event.origin !== 'null') return;
       const data = event.data;
+      if (data?.type === 'lesson-practice') {
+        if (!navigator.userActivation.isActive ||
+            typeof data.name !== 'string' || !/^(?:00[1-9]|0[1-9][0-9]|100) Latihan Rumus [A-Z0-9]{1,32}\.xlsx$/.test(data.name) ||
+            typeof data.task !== 'string' || data.task.length > 300 ||
+            typeof data.formula !== 'string' || data.formula.length > 1000) return;
+        try {
+          const { workbook } = await import('./excelPractice');
+          const url = URL.createObjectURL(await workbook(data));
+          const link = document.createElement('a');
+          link.download = data.name;
+          link.href = url;
+          link.click();
+          setTimeout(() => URL.revokeObjectURL(url), 60000);
+        } catch {
+          window.alert('File latihan gagal dibuat. Silakan coba lagi.');
+        }
+        return;
+      }
       if (data?.type !== 'lesson-short' || typeof data.id !== 'string' || !/^[A-Za-z0-9_-]{11}$/.test(data.id)) return;
       setVideoId(data.id);
       dialog.current.showModal();
     }
-    window.addEventListener('message', playShort);
-    return () => window.removeEventListener('message', playShort);
+    window.addEventListener('message', lessonAction);
+    return () => window.removeEventListener('message', lessonAction);
   }, []);
   const [html, setHtml] = useState(null);
   useEffect(() => {

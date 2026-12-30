@@ -126,7 +126,10 @@ export default async function (base, users) {
         contentType: 'application/octet-stream',
         body: process.env.LESSON_FILE ? readFileSync(process.env.LESSON_FILE) : `<html><body>
           <header><div class="w"><div class="top"><h1>Rumus Excel</h1></div><input id="q"></div></header>
-          <div id="m"><button data-v="001" data-y="FarDiJcJ2dU">SUM</button></div>
+          <article><h3>1. SUM</h3><code>=SUM(D4:D303)</code>
+          <button data-v="001" data-y="FarDiJcJ2dU">SUM</button>
+          <a class="yt" href="https://youtube.com/shorts/FarDiJcJ2dU" target="_blank">Tonton video pembahasan</a>
+          <a class="un" href="latihan/001-Latihan-Rumus-SUM.xlsx" download="001 Latihan Rumus SUM.xlsx">Unduh latihan</a></article>
           <dialog><iframe id="yf"></iframe></dialog></body></html>`,
       }),
     );
@@ -134,7 +137,7 @@ export default async function (base, users) {
     const lesson = page.frameLocator('iframe[title="Rumus Excel"]');
     await lesson.locator('#q').waitFor();
     assert.equal(await lesson.locator('body').evaluate(() => window.origin), 'null');
-    await lesson.locator('header .top').waitFor({state: 'detached'});
+    await lesson.locator('header .top h1').waitFor();
     assert.equal(await page.locator('main h1').count(), 0);
     const reader = page.locator('iframe[title="Rumus Excel"]');
     assert.deepEqual(await reader.boundingBox(), { x: 0, y: 72, width: 390, height: 772 });
@@ -146,6 +149,17 @@ export default async function (base, users) {
     await page.locator('dialog[open] iframe').waitFor();
     await page.getByRole('button',{name:'Tutup',exact:true}).click();
     await page.locator('dialog[open] iframe').waitFor({state:'detached'});
+    const tabs = page.context().pages().length;
+    await lesson.locator('a.yt').first().click();
+    await page.locator('dialog[open] iframe').waitFor();
+    assert.equal(page.context().pages().length, tabs);
+    await page.getByRole('button',{name:'Tutup',exact:true}).click();
+    const practice = page.waitForEvent('download');
+    await lesson.locator('a.un').first().click();
+    const file = await practice;
+    assert.equal(file.suggestedFilename(), '001 Latihan Rumus SUM.xlsx');
+    assert.equal(readFileSync(await file.path()).subarray(0,2).toString(), 'PK');
+    console.log('Workbook download OK');
     await page.unroute(shorts);
     console.log('Lesson Shorts OK');
     const fixture = await browser.newPage();
