@@ -472,6 +472,12 @@ try {
   const member = admin.users.find((u) => u.role === 'member');
   assert.equal((await request('member', 'member')).questions.length, 0);
   await affiliateFlow(member);
+  for (const page of ['/', '/privacy-policy']) {
+    const html = await (await real(base + page)).text();
+    for (const [, icon] of html.matchAll(/<link rel="(?:icon|apple-touch-icon)"[^>]*href="([^"]+)"/g))
+      assert.match((await real(base + icon)).headers.get('content-type'), /^image\//, icon);
+    assert.match(html, /rel="icon"/);
+  }
   const body = { productId: 'live', amount: 1, mobile: '08123456789', paymentMethod: 'va/bri' };
   await request('member', 'member', 400, 'PATCH', { mobile: 'invalid' });
   await request('member', 'member', 200, 'PATCH', { mobile: '0811111111' });

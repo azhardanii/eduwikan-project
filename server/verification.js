@@ -24,6 +24,9 @@ export function verificationPage(res, status, data) {
     .type('html').send(`<!doctype html>
 <html lang="id"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="/favicon.ico" sizes="32x32 48x48">
+<link rel="icon" type="image/png" href="/images/logo-eduwikan.png" sizes="192x192">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <title>${heading} · Eduwikan</title>
 <style>
 *{box-sizing:border-box}

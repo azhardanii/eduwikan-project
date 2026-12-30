@@ -83,6 +83,9 @@ export function legalPages() {
           fileName: slug + '.html',
           source: `<!doctype html>
 <html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="/favicon.ico" sizes="32x32 48x48">
+<link rel="icon" type="image/png" href="/images/logo-eduwikan.png" sizes="192x192">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <title>${title} | Eduwikan</title><link rel="canonical" href="https://eduwikan.id/${slug}">
 <style>body{margin:0;background:#f7f8fa;color:#112744;font:17px/1.75 system-ui,sans-serif}header{background:#091f42;color:white}nav,main,footer{max-width:730px;margin:auto;padding:22px 6%}nav,footer{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between}a{color:inherit;text-underline-offset:4px}b{color:#ffda49}nav a:first-child{text-decoration:none;font-weight:900}main{padding-block:50px}h1{font-size:clamp(34px,6vw,54px);line-height:1.1;letter-spacing:-.04em;margin:16px 0}h2{font-size:22px;line-height:1.35;margin:36px 0 8px}p{margin:0;color:#344962}small{font-weight:600}footer{border-top:1px solid #ccd5df;padding-bottom:48px}</style></head>
 <body><header><nav><a href="/">EDU<b>WIKAN</b></a><a href="/${other}">${documents[other][0]}</a></nav></header>
