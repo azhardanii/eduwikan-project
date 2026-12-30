@@ -44,6 +44,23 @@ app.get('/api/reader', (_req, res) => {
     window.addEventListener('message', event => {
       if (event.source !== parent || event.origin !== location.origin || typeof event.data !== 'string') return;
       document.open();
+      // The Excel catalog normally opens YouTube inside its own sandboxed dialog.
+      // Delegate only the video ID so the dashboard can host a first-party player.
+      document.addEventListener('click', click => {
+        const button = click.target.closest('button[data-v][data-y]');
+        if (!button || !/^[a-zA-Z0-9_-]{11}$/.test(button.dataset.y)) return;
+        click.preventDefault();
+        click.stopImmediatePropagation();
+        parent.postMessage({ type: 'lesson-short', id: button.dataset.y }, event.origin);
+      }, true);
+      document.addEventListener('DOMContentLoaded', () => {
+        const intro = document.querySelector('header > .w > .top');
+        if (intro?.querySelector('h1') && document.querySelector('#m button[data-v][data-y]') &&
+            document.querySelector('dialog #yf') && document.querySelector('header #q')) {
+          intro.nextElementSibling?.style.setProperty('margin-top', '0');
+          intro.remove();
+        }
+      }, { once: true });
       document.write(event.data);
       document.close();
     });

@@ -1,6 +1,6 @@
 import { Quiz } from './Quiz';
 import { api } from '../session';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Award,
   ArrowRight,
@@ -115,7 +115,7 @@ function YouTubePlayer({ src, title }) {
       src={src}
       title={title}
       className="h-full w-full"
-      allow="encrypted-media; fullscreen; picture-in-picture"
+      allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
       allowFullScreen
     />
   );
@@ -237,6 +237,20 @@ function TemplateView({ item }) {
 }
 
 function InteractiveViewer({ fileId, title }) {
+  const reader = useRef(null);
+  const dialog = useRef(null);
+  const [videoId, setVideoId] = useState(null);
+  useEffect(() => {
+    function playShort(event) {
+      if (!reader.current || event.source !== reader.current.contentWindow || event.origin !== 'null') return;
+      const data = event.data;
+      if (data?.type !== 'lesson-short' || typeof data.id !== 'string' || !/^[A-Za-z0-9_-]{11}$/.test(data.id)) return;
+      setVideoId(data.id);
+      dialog.current.showModal();
+    }
+    window.addEventListener('message', playShort);
+    return () => window.removeEventListener('message', playShort);
+  }, []);
   const [html, setHtml] = useState(null);
   useEffect(() => {
     let active = true;
@@ -250,19 +264,37 @@ function InteractiveViewer({ fileId, title }) {
   if (html === null) return <p>Memuat materi…</p>;
   if (!html) return <NotReady text="Materi gagal dibuka. Coba muat ulang halaman." />;
   return (
-    <iframe
-      title={title}
-      sandbox="allow-scripts allow-downloads allow-popups"
-      allowFullScreen
-      src="/api/reader"
-      className="h-[85dvh] w-full rounded-xl bg-white"
-      onLoad={(event) => {
-        const frame = event.currentTarget;
-        if (frame.dataset.sent) return;
-        frame.dataset.sent = 'true';
-        frame.contentWindow.postMessage(html, '*');
-      }}
-    />
+    <>
+      <iframe
+        ref={reader}
+        title={title}
+        sandbox="allow-scripts allow-downloads allow-popups"
+        allowFullScreen
+        src="/api/reader"
+        className="block h-full w-full bg-white"
+        onLoad={(event) => {
+          const frame = event.currentTarget;
+          if (frame.dataset.sent) return;
+          frame.dataset.sent = 'true';
+          frame.contentWindow.postMessage(html, '*');
+        }}
+      />
+      <dialog
+        ref={dialog}
+        aria-label="Video pembahasan"
+        onClose={() => setVideoId(null)}
+        onClick={e => { if (e.target === e.currentTarget) dialog.current.close(); }}
+        className="m-auto w-[min(94vw,46dvh)] overflow-hidden rounded-xl bg-ew-navy p-0 text-white backdrop:bg-black/70"
+      >
+        <div className="flex items-center justify-between gap-2 px-4 py-3 text-sm font-bold">
+          {videoId && <a href={`https://www.youtube.com/shorts/${videoId}`} target="_blank" rel="noopener noreferrer" className="text-ew-yellow">Buka di YouTube</a>}
+          <button onClick={() => dialog.current.close()}>Tutup</button>
+        </div>
+        <div className="aspect-[9/16] w-full bg-black">
+          {videoId && <YouTubePlayer title="Video pembahasan" src={`https://www.youtube.com/embed/${videoId}?autoplay=1&playsinline=1&rel=0`} />}
+        </div>
+      </dialog>
+    </>
   );
 }
 
@@ -273,6 +305,9 @@ export function AccessViewerPage({ accessId }) {
   const parents = products.filter(p => p.accessIds.includes(item.id));
   const parent = parents.find(p => owned.includes(p.id)) || parents[0];
   const allowed = unlocked.has(item.id);
+  if (allowed && item.type === 'interactive') {
+    return <InteractiveViewer key={item.page.fileId} fileId={item.page.fileId} title={item.title} />;
+  }
   const Icon = ACCESS_ICON[item.type];
 
   return (
@@ -292,7 +327,6 @@ export function AccessViewerPage({ accessId }) {
       {!allowed && (parent ? <LockedPanel product={parent} /> : <NotReady text="Akses ini belum dimasukkan ke produk mana pun." />)}
       {allowed && item.type === 'video' && <VideoCourse item={item} />}
       {allowed && item.type === 'quiz' && <Quiz item={item} />}
-      {allowed && item.type === 'interactive' && <InteractiveViewer key={item.page.fileId} fileId={item.page.fileId} title={item.title} />}
       {allowed && item.type === 'pdf' && <PdfViewer pdf={item.pdf} />}
       {allowed && item.type === 'template' && <TemplateView item={item} />}
     </>

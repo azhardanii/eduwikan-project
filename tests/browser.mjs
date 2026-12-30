@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import assert from 'node:assert/strict';
 export default async function (base, users) {
@@ -123,14 +124,30 @@ export default async function (base, users) {
     await page.route('**/api/files/lesson', (route) =>
       route.fulfill({
         contentType: 'application/octet-stream',
-        body: '<html><body><button onclick="this.textContent=123">Tes</button></body></html>',
+        body: process.env.LESSON_FILE ? readFileSync(process.env.LESSON_FILE) : `<html><body>
+          <header><div class="w"><div class="top"><h1>Rumus Excel</h1></div><input id="q"></div></header>
+          <div id="m"><button data-v="001" data-y="FarDiJcJ2dU">SUM</button></div>
+          <dialog><iframe id="yf"></iframe></dialog></body></html>`,
       }),
     );
     await page.getByRole('link', { name: 'Rumus Excel Materi Interaktif' }).click();
     const lesson = page.frameLocator('iframe[title="Rumus Excel"]');
-    await lesson.getByText('Tes', { exact: true }).click({ timeout: 5000 });
-    await lesson.getByText('123').waitFor();
+    await lesson.locator('#q').waitFor();
     assert.equal(await lesson.locator('body').evaluate(() => window.origin), 'null');
+    await lesson.locator('header .top').waitFor({state: 'detached'});
+    assert.equal(await page.locator('main h1').count(), 0);
+    const reader = page.locator('iframe[title="Rumus Excel"]');
+    assert.deepEqual(await reader.boundingBox(), { x: 0, y: 72, width: 390, height: 772 });
+    const shorts = 'https://www.youtube.com/embed/FarDiJcJ2dU**';
+    await page.route(shorts, route => route.fulfill({contentType:'text/html',body:'Video'}));
+    const player = page.waitForRequest(shorts);
+    await lesson.locator('[data-y="FarDiJcJ2dU"]').first().click();
+    assert.equal(await (await player).headerValue('referer'), base + '/');
+    await page.locator('dialog[open] iframe').waitFor();
+    await page.getByRole('button',{name:'Tutup',exact:true}).click();
+    await page.locator('dialog[open] iframe').waitFor({state:'detached'});
+    await page.unroute(shorts);
+    console.log('Lesson Shorts OK');
     const fixture = await browser.newPage();
     await fixture.setContent('<p style="break-after:page">Halaman pertama</p><p>Halaman kedua</p>');
     const pdf = await fixture.pdf();

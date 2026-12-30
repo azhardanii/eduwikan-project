@@ -153,6 +153,8 @@ export function MemberApp({ path, search, onLogout, data, setData }) {
 
   const segments = path.split('/').filter(Boolean);
   const { page, active, career } = resolve(segments, search);
+  const fullLesson = segments[1] === 'akses' && unlocked.has(segments[2]) &&
+    access.some(item => item.id === segments[2] && item.type === 'interactive');
   const careerItem = access.find((item) => item.type === 'career');
   const careerLocked = career && !unlocked.has(careerItem?.id);
   const careerProduct = products.find((p) => p.accessIds.includes(careerItem?.id));
@@ -190,7 +192,7 @@ export function MemberApp({ path, search, onLogout, data, setData }) {
               <Avatar member={member} />
             </a>
           </header>
-          <main className="mx-auto w-full max-w-[1200px] flex-1 px-4 py-7 sm:px-8 sm:py-8">
+          <main className={fullLesson ? 'h-[calc(100dvh-72px)] w-full bg-white' : 'mx-auto w-full max-w-[1200px] flex-1 px-4 py-7 sm:px-8 sm:py-8'}>
             {careerLocked ? (
               careerProduct ? (
                 <>
