@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  ArrowUpRight,
   Check,
   CheckCircle2,
   Copy,
-  CreditCard,
+  Store,
   Landmark,
   LockKeyhole,
   QrCode,
@@ -18,14 +17,13 @@ import { api } from '../session';
 import { formatRupiah } from '../../data/appData';
 import { useMember } from './memberStore';
 
-const hosted = { id: '', label: 'Pilihan lain di Mayar' };
-
 function Channel({ method, selected, select }) {
   const { id, label } = method;
-  const Icon = id === 'qris' ? QrCode : id.startsWith('va/') ? Landmark : id ? Wallet : CreditCard;
+  const Icon =
+    id === 'qris' ? QrCode : id.startsWith('va/') ? Landmark : id.startsWith('retail/') ? Store : Wallet;
   return (
     <label
-      className={`flex cursor-pointer items-center gap-2 rounded-xl border p-2.5 text-[13px] font-bold transition-colors focus-within:ring-2 focus-within:ring-ew-navy ${id === 'qris' || !id ? 'col-span-2' : ''} ${selected ? 'border-ew-navy bg-ew-navy-soft ring-1 ring-ew-navy' : 'border-ew-line bg-white hover:border-ew-navy/50'}`}
+      className={`flex cursor-pointer items-center gap-2 rounded-xl border p-2.5 text-[13px] font-bold transition-colors focus-within:ring-2 focus-within:ring-ew-navy ${id === 'qris' ? 'col-span-2' : ''} ${selected ? 'border-ew-navy bg-ew-navy-soft ring-1 ring-ew-navy' : 'border-ew-line bg-white hover:border-ew-navy/50'}`}
     >
       <input
         className="sr-only"
@@ -54,9 +52,11 @@ function Channel({ method, selected, select }) {
   );
 }
 
-function Payment({ order, busy, check }) {
+function Payment({ order, busy, check, cancel }) {
   const [copied, setCopied] = useState('');
   const [expired, setExpired] = useState(Date.parse(order.expiresAt) <= Date.now());
+  const outlet = order.method?.startsWith('retail/');
+  const qr = order.method === 'qris';
   useEffect(() => {
     const timer = setTimeout(() => setExpired(true), Math.max(0, Date.parse(order.expiresAt) - Date.now()));
     return () => clearTimeout(timer);
@@ -64,24 +64,21 @@ function Payment({ order, busy, check }) {
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(order.code);
-      setCopied('Nomor disalin');
+      setCopied('Berhasil disalin');
     } catch {
-      setCopied('Pilih dan salin nomor secara manual.');
+      setCopied('Pilih dan salin kode secara manual.');
     }
   };
   return (
-    <div className="space-y-3 text-center">
+    <div className="space-y-4 text-center">
       {expired ? (
         <p>Waktu pembayaran habis. Periksa status sebelum membuat tagihan baru.</p>
-      ) : !order.link ? (
-        <p>Mayar sedang menyiapkan tagihan.</p>
+      ) : order.awaitingCode ? (
+        <p role="status">Menyiapkan kode pembayaran…</p>
       ) : (
         <>
-          <div className="flex items-center justify-between gap-3 text-left text-sm">
-            <strong>
-              {order.label}
-              {order.method?.startsWith('va/') && ' Virtual Account'}
-            </strong>
+          <div className="flex flex-wrap items-center justify-between gap-2 text-left text-sm">
+            <strong>{order.label}</strong>
             <span className="text-xs text-ew-muted">
               Bayar sebelum{' '}
               {new Date(order.expiresAt).toLocaleTimeString('id-ID', {
@@ -92,56 +89,93 @@ function Payment({ order, busy, check }) {
               WIB
             </span>
           </div>
-          {order.code && order.method === 'qris' ? (
+          {qr && order.code ? (
             <>
               <QRCodeSVG
                 className="mx-auto max-w-full"
                 value={order.code}
-                size={248}
+                size={252}
                 marginSize={4}
                 title="Kode QRIS pembayaran"
               />
-              <p className="text-sm">
-                Pindai QRIS lewat aplikasi bank atau e-wallet. Periksa nama penerima dan nominal sebelum
-                konfirmasi.
+              <p className="text-sm leading-relaxed">
+                Pindai QRIS dengan aplikasi bank atau dompet digital. Periksa nama penerima dan nominal
+                sebelum konfirmasi.
               </p>
             </>
           ) : order.code ? (
-            <div className="rounded-xl bg-ew-bg p-5">
-              <p className="select-all break-all text-xl font-bold tabular-nums">{order.code}</p>
+            <>
+              <div className="rounded-2xl border border-ew-line bg-ew-bg px-3 py-4">
+                <p className="text-xs font-semibold text-ew-muted">
+                  {outlet ? 'Kode pembayaran' : 'Nomor virtual account'}
+                </p>
+                <p className="mt-1 select-all break-all text-xl font-extrabold tracking-wide tabular-nums sm:text-2xl">
+                  {order.code}
+                </p>
+                <button
+                  type="button"
+                  className="mt-3 inline-flex items-center gap-2 text-sm font-bold text-ew-navy"
+                  onClick={copy}
+                >
+                  <Copy size={15} /> {outlet ? 'Salin kode bayar' : 'Salin nomor VA'}
+                </button>
+                <p className="text-xs" role="status">
+                  {copied}
+                </p>
+              </div>
+              <div className="text-left text-sm">
+                <h3 className="font-bold">
+                  Cara bayar {outlet ? 'di' : 'melalui'} {order.label}
+                </h3>
+                <ol className="mt-2 list-decimal space-y-2 pl-5 leading-relaxed text-ew-muted">
+                  {outlet ? (
+                    <>
+                      <li>Datangi kasir {order.label} sebelum batas waktu pembayaran.</li>
+                      <li>
+                        Sampaikan bahwa kamu ingin membayar belanja online. Tunjukkan kode pembayaran di atas
+                        kepada kasir.
+                      </li>
+                      <li>
+                        Pastikan tagihan sebesar {formatRupiah(order.amount)}. Periksa biaya tambahan yang
+                        disampaikan kasir sebelum membayar.
+                      </li>
+                      <li>Simpan struk dan periksa status pembayaran di sini.</li>
+                    </>
+                  ) : (
+                    <>
+                      <li>Buka menu pembayaran Virtual Account di aplikasi bank atau ATM.</li>
+                      <li>Masukkan nomor VA di atas dan pastikan nominalnya {formatRupiah(order.amount)}.</li>
+                      <li>Konfirmasi pembayaran di bank, lalu periksa status di sini.</li>
+                    </>
+                  )}
+                </ol>
+              </div>
+            </>
+          ) : order.action ? (
+            <a
+              href={order.action}
+              rel="noopener noreferrer"
+              target="_blank"
+              className="block rounded-xl bg-ew-navy p-3 font-semibold text-white"
+            >
+              Konfirmasi di {order.label}
+            </a>
+          ) : (
+            <div className="space-y-3 rounded-xl bg-ew-bg p-4 text-left text-sm leading-relaxed">
+              <p>
+                Kode pembayaran belum tersedia untuk tagihan ini. Jika sudah membayar, periksa status dan
+                jangan bayar ulang.
+              </p>
               <button
                 type="button"
-                className="mt-3 inline-flex items-center gap-2 text-sm font-semibold"
-                onClick={copy}
+                disabled={busy}
+                onClick={cancel}
+                className="font-semibold underline underline-offset-4"
               >
-                <Copy size={15} /> Salin nomor VA
+                Tutup tagihan yang belum dibayar
               </button>
-              <p className="text-xs" role="status">
-                {copied}
-              </p>
             </div>
-          ) : (
-            <>
-              <p className="text-left text-xs text-ew-muted">
-                Pilih metode di halaman Mayar jika diminta. Selesaikan konfirmasi di aplikasi pembayaranmu.
-              </p>
-              <iframe
-                title="Pembayaran Mayar"
-                src={order.link}
-                className="h-[48dvh] min-h-[300px] w-full rounded-xl border border-ew-line bg-white"
-                referrerPolicy="no-referrer"
-                sandbox="allow-forms allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-top-navigation-to-custom-protocols"
-              />
-            </>
           )}
-          <a
-            href={order.link}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 text-sm font-bold text-ew-navy"
-          >
-            Buka Mayar di tab baru <ArrowUpRight size={15} />
-          </a>
         </>
       )}
       <button
@@ -181,6 +215,8 @@ export function BillingModal({ product, onClose }) {
   }, []);
   useEffect(() => {
     if (!choose) return;
+    setMethods(null);
+    select('');
     let active = true;
     api('/payment-methods')
       .then((list) => {
@@ -198,19 +234,32 @@ export function BillingModal({ product, onClose }) {
   }, [choose]);
   async function pay(e) {
     e.preventDefault();
-    if (busy || !choose || !methods) return;
+    if (busy || !choose || !method) return;
     setBusy(true);
     setMessage('');
     try {
       const result = await api('/checkout', 'POST', {
         mobile: new FormData(e.currentTarget).get('mobile'),
         productId: product.id,
-        paymentMethod: method || undefined,
-        embedded: true,
+        paymentMethod: method,
         referral: sessionStorage.getItem('ref'),
       });
       setCreated(result);
       dialog.current?.querySelector('section')?.scrollTo(0, 0);
+    } catch (err) {
+      setMessage(err.message);
+    } finally {
+      await refresh().catch(() => {});
+      setBusy(false);
+    }
+  }
+  async function cancel() {
+    if (!window.confirm('Tutup tagihan ini? Lanjutkan hanya jika kamu belum membayar.')) return;
+    setBusy(true);
+    try {
+      await api('/orders/' + order.id + '/close-incomplete', 'POST');
+      setCreated(null);
+      setMessage('Tagihan sebelumnya sudah ditutup.');
     } catch (err) {
       setMessage(err.message);
     } finally {
@@ -248,7 +297,7 @@ export function BillingModal({ product, onClose }) {
           </span>
           <div className="min-w-0 flex-1">
             <h2 id="billing-title" className="text-xl font-extrabold tracking-tight">
-              {paid ? 'Pembayaran berhasil' : order ? 'Selesaikan pembayaran' : 'Pembayaran'}
+              {paid ? 'Pembayaran berhasil' : order ? 'Selesaikan pembayaran' : 'Pembayaran Eduwikan'}
             </h2>
             <p className="truncate text-xs text-ew-muted">{member.email}</p>
           </div>
@@ -285,13 +334,14 @@ export function BillingModal({ product, onClose }) {
               </button>
             </div>
           ) : order ? (
-            <Payment key={order.id} order={order} busy={busy} check={check} />
+            <Payment key={order.id} order={order} busy={busy} check={check} cancel={cancel} />
           ) : choose ? (
             <>
               <label className="block text-sm font-bold">
                 Nomor HP
                 <input
                   name="mobile"
+                  defaultValue={member.mobile || ''}
                   required
                   type="tel"
                   autoComplete="tel"
@@ -301,19 +351,22 @@ export function BillingModal({ product, onClose }) {
                 />
               </label>
               <p className="text-xs leading-relaxed text-ew-muted">
-                Nama, email, nomor HP, dan rincian pesanan dikirim ke Mayar. Periksa nominal akhir sebelum membayar.
+                Nomor HP disimpan di profil saat membuat tagihan. Nama, email, nomor HP, dan rincian pesanan
+                diteruskan ke penyedia pembayaran.
               </p>
               <fieldset disabled={busy}>
                 <legend className="mb-2 text-sm font-bold">Metode pembayaran</legend>
-                {methods ? (
+                {methods?.length ? (
                   <div className="grid grid-cols-2 gap-2">
-                    {[...methods, hosted].map((m) => (
+                    {methods.map((m) => (
                       <Channel key={m.id} method={m} selected={method === m.id} select={select} />
                     ))}
                   </div>
                 ) : (
                   <p className="text-sm text-ew-muted" role="status">
-                    Memuat metode dari Mayar…
+                    {methods
+                      ? 'Metode pembayaran belum tersedia. Tutup dan buka kembali untuk mencoba lagi.'
+                      : 'Memuat metode pembayaran…'}
                   </p>
                 )}
               </fieldset>
@@ -329,10 +382,14 @@ export function BillingModal({ product, onClose }) {
         </section>
         {choose && (
           <footer className="shrink-0 border-t border-ew-line bg-white px-5 py-4 sm:px-6">
-            {message && <p role="alert" className="mb-2 text-sm text-rose-700">{message}</p>}
+            {message && (
+              <p role="alert" className="mb-2 text-sm text-rose-700">
+                {message}
+              </p>
+            )}
             <button
               className="flex w-full items-center justify-center gap-2 rounded-xl bg-ew-yellow p-3.5 font-extrabold hover:bg-ew-yellow-hover disabled:opacity-60"
-              disabled={busy || !methods}
+              disabled={busy || !method}
             >
               <LockKeyhole size={17} />
               {busy ? 'Menyiapkan tagihan…' : 'Bayar ' + formatRupiah(product.price)}

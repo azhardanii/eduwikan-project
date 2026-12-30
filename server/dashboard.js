@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { audit, check, db, mobile, title, id } from './common.js';
 import { ready, withMaterials } from './catalog.js';
 import { INTERVIEW_QUESTIONS } from './questions.js';
-import { enabled, paymentIssues, instructions } from './payments.js';
+import { enabled, paymentIssues, instructions, methodLabel } from './payments.js';
 const date = (d) =>
   d?.toLocaleString('id-ID', { timeZone: 'Asia/Jakarta', dateStyle: 'medium', timeStyle: 'short' }) || '—';
 const grants = { where: { revokedAt: null }, select: { productId: true } };
@@ -61,6 +61,7 @@ export async function dashboard(req, res) {
       id: userId,
       name: me.name,
       email: me.email,
+      ...(!admin && { mobile: me.mobile }),
       role: me.role,
       photo: me.photo,
       joinedAt: date(me.createdAt),
@@ -71,7 +72,7 @@ export async function dashboard(req, res) {
     affiliate: me.affiliate,
     canPay: enabled(),
     questions: materials.some((m) => m.type === 'career' && unlocked.has(m.id)) ? INTERVIEW_QUESTIONS : [],
-    products: products.map(({ materials, ...p }) => ({
+    products: products.map(({ materials, mayarUrl, ...p }) => ({
       ...p,
       ready: ready({ ...p, materials }),
       accessIds: materials.map((m) => m.materialId),
@@ -82,7 +83,7 @@ export async function dashboard(req, res) {
       buyer: o.user.name,
       buyerEmail: o.user.email,
       amount: o.total,
-      method: 'Mayar',
+      method: methodLabel(o.paymentMethod),
       ...(!admin && o.status === 'PENDING' && { checkout: instructions(o) }),
       date: date(o.createdAt),
       status: o.status.toLowerCase(),
@@ -136,6 +137,7 @@ export async function save(req, res) {
   const data = z
     .object({
       name: title.optional(),
+      mobile: mobile.nullable().optional(),
       photo: z
         .string()
         .max(2800000)

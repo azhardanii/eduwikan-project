@@ -32,6 +32,7 @@ model Profile {
   id         String       @id @db.Uuid
   email      String       @unique
   name       String
+  mobile     String?
   role       Role         @default(MEMBER)
   active     Boolean      @default(true)
   createdAt  DateTime     @default(now()) @db.Timestamptz

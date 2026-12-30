@@ -382,7 +382,7 @@ export function PaymentsPage() {
   const total = rows.filter((o) => o.status === 'paid').reduce((n, o) => n + o.amount, 0);
   return (
     <>
-      <Title title="Pembayaran" subtitle="Semua tagihan checkout Mayar. Akses terbuka setelah verifikasi server." />
+      <Title title="Pembayaran" subtitle="Riwayat pembayaran Eduwikan. Akses terbuka setelah verifikasi server." />
       <div className="mb-5 flex flex-col gap-3 sm:flex-row">
         <SearchBox value={query} onChange={setQuery} placeholder="Cari nama pembeli atau ID order..." />
         <select value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Filter status" className={`${inputCls} sm:w-52`}>
@@ -411,7 +411,7 @@ export function PaymentsPage() {
                   <td className="px-4 py-3 text-ew-ink">{p.emoji} {p.short}</td>
                   <td className="px-4 py-3 font-bold text-ew-ink">{formatRupiah(o.amount)}</td>
                   <td className="px-4 py-3 text-ew-ink">{o.method}</td>
-                  <td className="px-4 py-3"><span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${s.className}`}>{s.label}</span>{o.status==='pending'&&<button className="ml-2 underline" onClick={async()=>{try{await api('/orders/'+o.id+'/check','POST');location.reload()}catch(e){showToast(e.message)}}}>Cek Mayar</button>}</td>
+                  <td className="px-4 py-3"><span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${s.className}`}>{s.label}</span>{o.status==='pending'&&<button className="ml-2 underline" onClick={async()=>{try{await api('/orders/'+o.id+'/check','POST');location.reload()}catch(e){showToast(e.message)}}}>Periksa status</button>}</td>
                 </tr>
               );
             })}

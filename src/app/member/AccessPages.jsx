@@ -26,6 +26,12 @@ export const ACCESS_ICON = {
 
 export const accessPath = (item) => (item.type === 'career' ? '/dashboard/career' : `/dashboard/akses/${item.id}`);
 
+function cardLabel(item) {
+  if (item.type === 'pdf') return 'PDF';
+  if (item.type === 'template') return 'Excel · Sheets';
+  return `${ACCESS_TYPES[item.type].label} · ${accessMeta(item)}`;
+}
+
 export function AccessCard({ item, locked, index }) {
   const Icon = ACCESS_ICON[item.type];
   return (
@@ -38,7 +44,7 @@ export function AccessCard({ item, locked, index }) {
       <p className="mt-1.5 flex-1 text-[15px] leading-relaxed text-ew-muted">{item.description}</p>
       <div className="mt-4 flex items-center justify-between text-sm">
         <span className="text-ew-muted">
-          {locked ? <span className="inline-flex items-center gap-1"><Lock className="h-3.5 w-3.5" /> Terkunci</span> : `${ACCESS_TYPES[item.type].label} · ${accessMeta(item)}`}
+          {locked ? <span className="inline-flex items-center gap-1"><Lock className="h-3.5 w-3.5" /> Terkunci</span> : cardLabel(item)}
         </span>
         <ArrowRight className="h-4 w-4 text-ew-muted transition-transform group-hover:translate-x-0.5" />
       </div>
@@ -94,6 +100,21 @@ function NotReady({ text }) {
   return <p className="rounded-2xl border border-dashed border-ew-line bg-white px-6 py-12 text-center text-ew-muted">{text}</p>;
 }
 
+function YouTubePlayer({ src, title }) {
+  // YouTube requires the site origin (error 153). Keep no-referrer elsewhere.
+  return (
+    <iframe
+      key={src}
+      referrerPolicy="strict-origin-when-cross-origin"
+      src={src}
+      title={title}
+      className="h-full w-full"
+      allow="encrypted-media; fullscreen; picture-in-picture"
+      allowFullScreen
+    />
+  );
+}
+
 function VideoCourse({ item }) {
   const { progress, setProgress } = useMember();
   const [current, setCurrent] = useState(() => item.videos.find((v) => v.url)?.id || item.videos[0]?.id);
@@ -109,7 +130,7 @@ function VideoCourse({ item }) {
       <div>
         <div className="aspect-video overflow-hidden rounded-2xl bg-ew-navy-deep">
           {embed ? (
-            <iframe key={embed} src={embed} title={video.title} className="h-full w-full" allow="encrypted-media; fullscreen; picture-in-picture" allowFullScreen />
+            <YouTubePlayer src={embed} title={video.title} />
           ) : (
             <div className="flex h-full flex-col items-center justify-center px-6 text-center text-white">
               <PlayCircle className="h-10 w-10 text-ew-yellow" />
@@ -198,7 +219,7 @@ function TemplateView({ item }) {
           {tutorial.kind === 'video' && (
             tutorialEmbed ? (
               <div className="aspect-video overflow-hidden rounded-2xl bg-ew-navy-deep">
-                <iframe src={tutorialEmbed} title={`Tutorial ${item.title}`} className="h-full w-full" allow="encrypted-media; fullscreen; picture-in-picture" allowFullScreen />
+                <YouTubePlayer src={tutorialEmbed} title={`Tutorial ${item.title}`} />
               </div>
             ) : <NotReady text="Video tutorial lagi disiapin admin." />
           )}

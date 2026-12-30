@@ -12,7 +12,7 @@ const documents = {
     ],
     [
       'Pesanan dan pembayaran',
-      'Saat checkout, kami meneruskan nama, email, nomor HP, deskripsi pesanan, dan jumlah tagihan kepada Mayar untuk memproses pembayaran. Kami menyimpan referensi, nominal, waktu, dan status transaksi untuk memverifikasi pembelian, membuka akses, dan membantu menangani keluhan. Masukkan detail alat pembayaran hanya pada halaman resmi penyedia pembayaran.',
+      'Saat kamu membuat tagihan, kami menyimpan nomor HP di profil agar terisi otomatis pada checkout berikutnya. Kamu bisa mengubah atau menghapusnya di Profil Saya. Kami meneruskan nama, email, nomor HP, deskripsi pesanan, dan jumlah tagihan kepada penyedia layanan pembayaran untuk memproses pembayaran. Kami menyimpan referensi, nominal, waktu, dan status transaksi untuk memverifikasi pembelian, membuka akses, dan membantu menangani keluhan. Masukkan PIN atau kode otorisasi hanya di aplikasi resmi penyedia pembayaran.',
     ],
     [
       'Sesi dan aktivitas',
@@ -24,7 +24,7 @@ const documents = {
     ],
     [
       'Siapa yang menerima data akun Google?',
-      'Supabase Auth yang kami jalankan di server Eduwikan memeriksa identitas Google dan mengelola sesi. Saat kamu memesan, kami mengirim nama dan email akun kepada Mayar untuk membuat tagihan dan mengenali pembeli. Kami tidak meneruskan token login Google kepada Mayar atau affiliate. Affiliate hanya melihat jumlah pesanan lunas dari rujukan mereka.',
+      'Supabase Auth yang kami jalankan di server Eduwikan memeriksa identitas Google dan mengelola sesi. Saat kamu memesan, kami mengirim nama dan email akun kepada penyedia layanan pembayaran untuk membuat tagihan dan mengenali pembeli. Kami tidak meneruskan token login Google kepada penyedia layanan pembayaran atau affiliate. Affiliate hanya melihat jumlah pesanan lunas dari rujukan mereka.',
     ],
     [
       'Bagaimana data dilindungi?',
@@ -48,7 +48,7 @@ const documents = {
     ],
     [
       'Produk dan pembayaran',
-      'Setiap halaman produk menjelaskan materi yang termasuk dalam pembelian. Harga ditampilkan dalam rupiah. Periksa nominal akhir dan biaya yang tercantum di Mayar sebelum membayar. Akses diberikan setelah server memverifikasi pembayaran. Jika dana terpotong tetapi akses belum aktif, periksa riwayat pembayaran dan hubungi kami sebelum membayar lagi.',
+      'Setiap halaman produk menjelaskan materi yang termasuk dalam pembelian. Harga ditampilkan dalam rupiah. Periksa nominal akhir dan biaya yang tercantum di halaman pembayaran sebelum mengonfirmasi. Akses diberikan setelah server memverifikasi pembayaran. Jika dana terpotong tetapi akses belum aktif, periksa riwayat pembayaran dan hubungi kami sebelum membayar lagi.',
     ],
     [
       'Pembatalan dan pengembalian dana',

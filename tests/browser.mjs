@@ -44,19 +44,27 @@ export default async function (base, users) {
     };
     page.setDefaultTimeout(4500);
     await page.getByText('BRI VA', { exact: true }).waitFor();
+    assert.equal(await page.locator('dialog input[name=mobile]').inputValue(), '0811111111');
+    assert.doesNotMatch(await page.innerText('dialog'), /mayar/i);
     await capture('billing');
     await page.route('**/api/checkout', (route) => {
-      assert.equal(route.request().postDataJSON().embedded, true);
+      assert.equal(route.request().postDataJSON().mobile, '08123456789');
       const method = route.request().postDataJSON().paymentMethod;
       return route.fulfill({
         json: {
           id: 'test',
           amount: 42000,
-          label: method === 'va/bri' ? 'BRI' : 'QRIS',
+          label: {
+            'va/bri': 'BRI VA',
+            qris: 'QRIS',
+            'retail/alfamart': 'Alfamart',
+            'retail/indomaret': 'Indomaret',
+          }[method],
           method,
           expiresAt: new Date(Date.now() + 60000).toISOString(),
-          link: 'https://example.myr.id/pl/test',
-          code: method === 'qris' ? 'not-a-real-payment' : method === 'va/bri' ? '12345678901234' : null,
+          action: null,
+          code:
+            method === 'qris' ? 'not-a-real-payment' : method === 'va/bri' ? '12345678901234' : 'STORE01234',
         },
       });
     });
@@ -65,16 +73,19 @@ export default async function (base, users) {
     await page.locator('dialog svg title').waitFor({ state: 'attached' });
     assert.equal(new URL(page.url()).pathname, '/dashboard');
     await page.keyboard.press('Escape');
-    await page.route('https://example.myr.id/pl/test', (route) =>
-      route.fulfill({ contentType: 'text/html', body: 'Test Mayar' }),
-    );
-    for (const label of ['BRI VA', 'Pilihan lain di Mayar']) {
+    for (const label of ['BRI VA', 'Alfamart', 'Indomaret']) {
       await page.getByRole('button', { name: 'Beli', exact: true }).first().click();
       await page.getByText(label, { exact: true }).click();
       await page.locator('input[name="mobile"]').fill('08123456789');
       await page.getByRole('button', { name: /Bayar Rp/ }).click();
       if (label === 'BRI VA') await page.getByText('12345678901234').waitFor();
-      else await page.frameLocator('dialog iframe').getByText('Test Mayar').waitFor();
+      else {
+        await page.getByText('STORE01234').waitFor();
+        await page.getByText('Cara bayar di ' + label).waitFor();
+        await capture('outlet');
+      }
+      assert.equal(await page.locator('dialog iframe').count(), 0);
+      assert.doesNotMatch(await page.innerText('dialog'), /mayar/i);
       await page.keyboard.press('Escape');
     }
     await page.getByRole('button', { name: 'Buka menu' }).click();
@@ -90,6 +101,64 @@ export default async function (base, users) {
     await page.getByRole('heading', { name: 'PDF', exact: true }).waitFor();
     await page.setViewportSize({ width: 390, height: 844 });
     console.log('PKCE OK');
+    // Only the site origin should leave the dashboard, even for links with query parameters.
+    await page.route('**/api/member', async (route) => {
+      const response = await route.fetch();
+      const data = await response.json();
+      const url = 'https://youtu.be/abcdefghijk';
+      data.owned = ['live'];
+      data.access.find((item) => item.id === 'pdf1').pdf = { fileId: 'fixture', name: 'Modul.pdf' };
+      data.products.find((p) => p.id === 'live').accessIds.push('course', 'template');
+      data.access.push(
+        { id: 'course', type: 'video', title: 'Kursus', videos: [{ id: 'intro', title: 'Intro', url }] },
+        { id: 'template', type: 'template', title: 'Contoh', tutorial: { kind: 'video', url } },
+      );
+      await route.fulfill({ response, json: data });
+    });
+    await page.goto(base + '/dashboard/p/live');
+    await page.getByText('Excel · Sheets', { exact: true }).waitFor();
+    await page.getByText('Video Course · 1 video', { exact: true }).waitFor();
+    assert.match(await page.locator('a[href$="/akses/pdf1"] span.text-ew-muted').innerText(), /^PDF$/);
+    const fixture = await browser.newPage();
+    await fixture.setContent('<p style="break-after:page">Halaman pertama</p><p>Halaman kedua</p>');
+    const pdf = await fixture.pdf();
+    await fixture.close();
+    let downloads = 0;
+    await page.route('**/api/files/fixture', (route) => {
+      downloads++;
+      return route.fulfill({ contentType: 'application/pdf', body: pdf });
+    });
+    await page.goto(base + '/dashboard/akses/pdf1');
+    await page.getByText('2 halaman').waitFor();
+    await page.waitForFunction(() => document.querySelector('canvas')?.width > 300);
+    const expand = page.getByRole('button', { name: 'Layar penuh', exact: true });
+    const collapse = page.getByRole('button', { name: 'Keluar dari layar penuh' });
+    await expand.click();
+    await collapse.waitFor();
+    assert.ok(await page.evaluate(() => !!document.fullscreenElement));
+    await page.getByRole('button', { name: 'Perbesar' }).click();
+    await page.getByText('120%').waitFor();
+    await page.waitForFunction(() => document.querySelector('canvas')?.width > 400);
+    await capture('pdf-fullscreen');
+    await collapse.click();
+    await expand.waitFor();
+    await page.evaluate(() => Object.defineProperty(document, 'fullscreenEnabled', { value: false }));
+    await expand.click();
+    await collapse.waitFor();
+    assert.equal(await page.evaluate(() => document.body.style.overflow), 'hidden');
+    await page.keyboard.press('Escape');
+    await expand.waitFor();
+    assert.equal(downloads, 1);
+    console.log('PDF fullscreen OK');
+    const embed = 'https://www.youtube.com/embed/**';
+    await page.route(embed, (route) => route.fulfill({ contentType: 'text/html', body: 'Video' }));
+    for (const item of ['course', 'template']) {
+      const request = page.waitForRequest(embed);
+      await page.goto(base + '/dashboard/akses/' + item + '?ref=test');
+      assert.equal(await (await request).headerValue('referer'), base + '/');
+    }
+    await page.unroute('**/api/member');
+    console.log('YouTube Referer OK');
     await page.evaluate(() => localStorage.clear());
     for (let [key, paths] of Object.entries({
       public: ['/', '/login', '/privacy-policy', '/terms-of-service'],

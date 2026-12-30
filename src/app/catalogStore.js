@@ -27,9 +27,3 @@ export function googleCopyUrl(url) {
   const m = (url || '').match(GOOGLE_DOC);
   return m ? `https://docs.google.com/${m[1]}/d/${m[2]}/copy` : url;
 }
-
-/** Mayar product link -> slug, e.g. https://toko.myr.id/pl/nama-produk -> nama-produk. */
-export function mayarSlug(url) {
-  const m = (url || '').match(/myr\.id\/(?:pl|plink)\/([^/?#]+)/);
-  return m ? m[1] : null;
-}

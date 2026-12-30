@@ -14,6 +14,7 @@ Object.assign(process.env, {
   VITE_SUPABASE_URL: 'https://auth.example.com',
   VITE_SUPABASE_ANON_KEY: 'sb_publishable_test',
   PAYMENTS_ENABLED: 'true',
+  CHECKOUT_RETAIL_CHANNELS: 'alfamart,indomaret',
   MAYAR_SANDBOX: 'false',
   APP_ORIGIN: 'https://app.eduwikan.id',
   NODE_ENV: 'production',
@@ -37,11 +38,44 @@ execFileSync(
 );
 const { db } = await import('../server/common.js');
 const { app } = await import('../server/app.js');
+const { directCode } = await import('../server/payments.js');
+const qr = '000201' + '0'.repeat(50) + '6304ABCD';
+const qrData = {
+  paymentDetail: { qr_code: { channel_properties: { qr_string: qr }, amount: 42000, currency: 'IDR' } },
+};
+assert.equal(directCode('qris', qrData, 42000), qr);
+assert.equal(directCode('qris', qrData, 500), null);
+assert.equal(directCode('va/bri', qrData, 42000), null);
+const retailData = {
+  paymentDetail: {
+    over_the_counter: { channel_code: 'ALFA_GROUP', channel_properties: { payment_code: 'ALFA01234' } },
+  },
+};
+assert.equal(directCode('retail/alfamart', retailData, 42000), 'ALFA01234');
+assert.equal(directCode('retail/indomaret', retailData, 42000), null);
+assert.equal(
+  directCode(
+    'retail/alfamart',
+    { paymentDetail: { code: 'API_VALIDATION_ERROR', errorMessage: 'missing field' } },
+    42000,
+  ),
+  null,
+);
+assert.equal(
+  directCode(
+    'ewallet/dana',
+    { paymentDetail: { ewallet: {}, actions: [{ url: 'https://dana.id.example.com/' }] } },
+    42000,
+  ),
+  null,
+);
 const real = global.fetch;
 const users = { admin: randomUUID(), member: randomUUID(), invalid: randomUUID() };
 let paid = false,
   amount = 42000;
 const paymentId = randomUUID();
+const incompleteId = randomUUID();
+let closed = false;
 let createCalls = 0;
 let detailStatus = 200;
 global.fetch = async (url, opts) => {
@@ -65,6 +99,8 @@ global.fetch = async (url, opts) => {
         id: randomUUID(),
         userId: process.env.MAYAR_USER_ID,
         config: [
+          { type: 'retail', code: 'ALFAMART', status: true },
+          { type: 'retail', code: 'INDOMARET', status: true },
           { type: 'qris', code: 'QRIS', status: true },
           { type: 'va', code: 'BCA', status: true },
           ...['BRI', 'BSI', 'PERMATA', 'CIMB', 'BNI', 'BJB'].map((code) => ({
@@ -87,15 +123,8 @@ global.fetch = async (url, opts) => {
     assert.equal(input.amount, 42000);
     assert.equal(input.paymentMethod, 'va/bri');
     createCalls++;
-    if (createCalls === 1) {
-      assert.equal(new URL(input.redirectUrl).origin, process.env.APP_ORIGIN);
-      return Response.json(
-        { statusCode: 400, messages: 'redirectUrl is not supported on payment requests and was not saved' },
-        { status: 400 },
-      );
-    } else {
-      assert.equal(input.redirectUrl, undefined);
-    }
+    assert.equal(input.redirectUrl, undefined);
+    assert.equal(input.mobile, '08123456789');
     return Response.json({
       statusCode: 200,
       messages: 'success',
@@ -103,7 +132,32 @@ global.fetch = async (url, opts) => {
         link: 'https://shop.myr.id/pl/test',
         id: paymentId,
         transactionId: null,
-        paymentCode: '12345678901234',
+        amount: 42000,
+        paymentDetail: {
+          virtual_account: {
+            channel_code: 'BRI',
+            amount: 42000,
+            currency: 'IDR',
+            channel_properties: { virtual_account_number: '001234567890123456' },
+          },
+        },
+      },
+    });
+  }
+  if (url === provider + '/hl/v2/payments/' + incompleteId + '/close') {
+    assert.equal(opts.method, 'POST');
+    closed = true;
+    return Response.json({ statusCode: 200 });
+  }
+  if (url === provider + '/hl/v2/payments/' + incompleteId) {
+    return Response.json({
+      statusCode: 200,
+      data: {
+        id: incompleteId,
+        type: 'payment_request',
+        amount,
+        userId: process.env.MAYAR_USER_ID,
+        status: closed ? 'closed' : 'unpaid',
       },
     });
   }
@@ -169,7 +223,7 @@ try {
   assert.deepEqual(admin.paymentIssues, []);
   process.env.MAYAR_SANDBOX = 'true';
   assert.equal((await request('member', 'member')).canPay, false);
-  assert.deepEqual((await request('admin', 'admin')).paymentIssues, ['Set MAYAR_SANDBOX=false']);
+  assert.deepEqual((await request('admin', 'admin')).paymentIssues, ['Aktifkan mode pembayaran produksi.']);
   await request('checkout', 'member', 503, 'POST', { productId: 'career' });
   process.env.MAYAR_SANDBOX = 'false';
   assert.equal(admin.access.length, 16);
@@ -211,14 +265,21 @@ try {
   await request('affiliate', 'member', 200, 'POST', { code: 'ABCDE', whatsapp: '08123456789' });
   await request('admin/affiliates/' + member.id, 'admin', 200, 'PUT', { status: 'APPROVED' });
   const body = { productId: 'live', amount: 1, mobile: '08123456789', paymentMethod: 'va/bri' };
+  await request('member', 'member', 400, 'PATCH', { mobile: 'invalid' });
+  await request('member', 'member', 200, 'PATCH', { mobile: '0811111111' });
   if (process.env.BROWSER_TEST === '1') await (await import('./browser.mjs')).default(base, users);
   const first = await request('checkout', 'member', 200, 'POST', body);
-  assert.equal(first.code, '12345678901234');
+  assert.equal(first.code, '001234567890123456');
+  assert.equal(first.link, undefined);
+  assert.equal((await request('member', 'member')).member.mobile, body.mobile);
+  assert.equal((await request('member', 'admin')).member.mobile, null);
+  assert.ok((await request('admin', 'admin')).users.every((u) => !('mobile' in u)));
+  await request('orders/' + first.id + '/close-incomplete', 'member', 404, 'POST');
   assert.equal(first.amount, 42000);
   assert.deepEqual((await request('member', 'member')).orders[0].checkout, first);
   assert.equal((await request('admin', 'admin')).orders[0].checkout, undefined);
   assert.deepEqual(await request('checkout', 'member', 200, 'POST', body), first);
-  assert.equal(createCalls, 2);
+  assert.equal(createCalls, 1);
   assert.equal(await db.order.count(), 1);
   const event = {
     event: 'payment.received',
@@ -244,6 +305,21 @@ try {
   assert.equal((await request('member', 'member')).questions.length, 32);
   await request('checkout', 'member', 409, 'POST', body);
   assert.equal(await db.order.count(), 1);
+  const legacy = await db.order.create({
+    data: {
+      userId: member.id,
+      mayarId: incompleteId,
+      total: amount,
+      pendingKey: member.id + ':old',
+      expiresAt: new Date(Date.now() + 60000),
+    },
+  });
+  const closePath = 'orders/' + legacy.id + '/close-incomplete';
+  await request(closePath, 'admin', 404, 'POST');
+  assert.equal(closed, false);
+  await request(closePath, 'member', 200, 'POST');
+  assert.equal(closed, true);
+  assert.equal((await db.order.findUniqueOrThrow({ where: { id: legacy.id } })).pendingKey, null);
   await request('admin/users/' + member.id, 'admin', 200, 'PUT', {
     ...member,
     previous: ['live'],
@@ -251,6 +327,8 @@ try {
   });
   await request(hook, null, 200, 'POST', event);
   assert.equal((await request('member', 'member')).questions.length, 0);
+  await request('member', 'member', 200, 'PATCH', { mobile: null });
+  assert.equal((await request('member', 'member')).member.mobile, null);
   await request('admin/users/' + member.id, 'admin', 200, 'PUT', { ...member, active: false, previous: [] });
   await request('member', 'member', 403);
   await request('admin/products/live', 'admin', 200, 'PUT', { ...product, accessIds: ['career-tools'] });

@@ -9,7 +9,6 @@ import {
   ChevronDown,
   FileSpreadsheet,
   FileText,
-  Link2,
   Pencil,
   PlayCircle,
   Plus,
@@ -19,7 +18,7 @@ import {
 } from 'lucide-react';
 import { formatRupiah } from '../../data/appData';
 import { ACCESS_TYPES, accessMeta } from '../../data/catalog';
-import { googleCopyUrl, isGoogleFileUrl, mayarSlug, youtubeId } from '../catalogStore';
+import { googleCopyUrl, isGoogleFileUrl, youtubeId } from '../catalogStore';
 import { MAX_PDF_BYTES, formatBytes, savePdf } from '../pdfStore';
 import { Tag } from '../shared';
 import { useAdmin } from './adminStore';
@@ -129,12 +128,11 @@ function AccessPicker({ value, onChange }) {
   );
 }
 
-const EMPTY_PRODUCT = { title: '', short: '', emoji: '📦', brand: '', tagline: '', description: '', price: '', sellOnline: true, mayarUrl: '', features: [], accessIds: [] };
+const EMPTY_PRODUCT = { title: '', short: '', emoji: '📦', brand: '', tagline: '', description: '', price: '', sellOnline: true, features: [], accessIds: [] };
 
 function ProductModal({ initial, onSave, onClose }) {
   const [form, setForm] = useState(() => ({ ...EMPTY_PRODUCT, ...initial, featuresText: (initial?.features || []).join('\n') }));
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
-  const slug = mayarSlug(form.mayarUrl);
 
   const submit = (e) => {
     e.preventDefault();
@@ -162,16 +160,7 @@ function ProductModal({ initial, onSave, onClose }) {
     >
       <form id="product-form" onSubmit={submit} className="space-y-5">
         <fieldset className="rounded-2xl border border-ew-line p-4">
-          <legend className="px-1 text-sm font-bold text-ew-ink">1. Produk di Mayar</legend>
-          <label className="block text-sm font-semibold text-ew-ink">Link produk Mayar
-            <input value={form.mayarUrl} onChange={set('mayarUrl')} placeholder="https://tokokamu.myr.id/pl/nama-produk" className={`${inputCls} mt-1.5`} />
-          </label>
-          {form.mayarUrl && !slug && <p className="mt-1.5 text-xs font-medium text-rose-600">Itu bukan link produk Mayar (formatnya https://toko.myr.id/pl/nama-produk).</p>}
-          {slug && (
-            <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">
-              Produk <strong>{slug}</strong> terdeteksi. Tautan ini hanya untuk referensi. Checkout memakai harga yang disimpan di sini.
-            </p>
-          )}
+          <legend className="px-1 text-sm font-bold text-ew-ink">1. Nama dan harga produk</legend>
           <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_180px]">
             <label className="block text-sm font-semibold text-ew-ink">Nama produk
               <input required value={form.title} onChange={set('title')} className={`${inputCls} mt-1.5`} />
@@ -231,7 +220,7 @@ export function ProductsPage() {
       />
       {!canPay && paymentIssues?.length > 0 && (
         <div className="mb-4 rounded-xl bg-amber-100 p-4 text-sm">
-          <strong>Checkout Mayar belum aktif. Periksa variabel Runtime aplikasi di Coolify.</strong>
+          <strong>Pembayaran belum aktif. Periksa variabel Runtime aplikasi di Coolify.</strong>
           <ul className="mt-2 list-disc pl-5">
             {paymentIssues.map((issue) => <li key={issue}>{issue}</li>)}
           </ul>
@@ -259,11 +248,6 @@ export function ProductsPage() {
                 <Tag>{buyers} pemilik</Tag>
                 {p.sellOnline && <Tag tone={p.ready && canPay?'green':'red'}>{!p.ready?'Lengkapi materi':canPay?'Checkout aktif':'Pembayaran nonaktif'}</Tag>}
               </div>
-              {p.mayarUrl && (
-                <a href={p.mayarUrl} target="_blank" rel="noopener noreferrer" className="mt-2 flex items-center gap-1.5 truncate text-sm text-ew-muted hover:text-ew-ink">
-                  <Link2 className="h-3.5 w-3.5 shrink-0" /> <span className="truncate">{mayarSlug(p.mayarUrl) || p.mayarUrl}</span>
-                </a>
-              )}
               <p className="mt-4 text-xs font-semibold uppercase tracking-wide text-ew-muted">Akses member ({items.length})</p>
               <ul className="mt-2 space-y-1.5">
                 {items.map((a) => {

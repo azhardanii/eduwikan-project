@@ -108,6 +108,34 @@ export function AccountPage() {
                 Simpan Nama
               </button>
             </form>
+            <form
+              className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-end"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const value = new FormData(e.currentTarget).get('mobile').trim();
+                updateMember({ mobile: value || null });
+              }}
+            >
+              <label className="flex-1 text-[15px] font-semibold text-ew-ink">
+                Nomor HP pembayaran
+                <input
+                  name="mobile"
+                  type="tel"
+                  autoComplete="tel"
+                  pattern="[+]?[0-9]{9,15}"
+                  key={member.mobile || 'empty'}
+                  defaultValue={member.mobile || ''}
+                  placeholder="081234567890"
+                  className="mt-2 w-full rounded-xl border border-ew-line px-4 py-3 font-normal outline-none focus:border-ew-navy"
+                />
+              </label>
+              <button className="rounded-xl bg-ew-navy px-5 py-3 font-semibold text-white hover:bg-ew-navy-deep">
+                Simpan nomor
+              </button>
+            </form>
+            <p className="mt-2 text-xs text-ew-muted">
+              Nomor ini terisi otomatis saat checkout. Kosongkan lalu simpan untuk menghapusnya.
+            </p>
           </Card>
 
           <Card className="p-6">

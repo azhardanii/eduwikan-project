@@ -7,13 +7,13 @@ const origins = ['https://app.eduwikan.id', 'https://eduwikan.id'];
 const origin = env.APP_ORIGIN?.replace(/\/$/, '');
 export function paymentIssues() {
   const issues = [];
-  if (env.PAYMENTS_ENABLED !== 'true') issues.push('Set PAYMENTS_ENABLED=true');
-  if (env.MAYAR_SANDBOX !== 'false') issues.push('Set MAYAR_SANDBOX=false');
+  if (env.PAYMENTS_ENABLED !== 'true') issues.push('Aktifkan pembayaran di konfigurasi aplikasi.');
+  if (env.MAYAR_SANDBOX !== 'false') issues.push('Aktifkan mode pembayaran produksi.');
   if (!origins.includes(origin)) issues.push('Periksa APP_ORIGIN untuk domain Eduwikan');
-  if (!env.MAYAR_API_KEY?.trim()) issues.push('Isi MAYAR_API_KEY dengan akses Read & Write');
-  if (!z.uuid().safeParse(env.MAYAR_USER_ID).success) issues.push('Periksa MAYAR_USER_ID');
+  if (!env.MAYAR_API_KEY?.trim()) issues.push('Periksa izin baca dan tulis kunci pembayaran.');
+  if (!z.uuid().safeParse(env.MAYAR_USER_ID).success) issues.push('Periksa ID pemilik akun pembayaran.');
   if (!(env.MAYAR_WEBHOOK_TOKEN?.trim().length >= 32))
-    issues.push('Isi MAYAR_WEBHOOK_TOKEN minimal 32 karakter');
+    issues.push('Isi token notifikasi pembayaran, minimal 32 karakter.');
   return issues;
 }
 export function enabled() {
@@ -28,14 +28,17 @@ async function mayar(path, body) {
     body: body && JSON.stringify(body),
   });
   const result = await response.json().catch(() => null);
-  // Only retry the documented rejection that explicitly confirms no redirect was saved.
+  check(
+    response.status !== 429,
+    429,
+    'Tunggu satu menit sebelum mencoba lagi. Periksa riwayat agar tidak membayar dua kali.',
+  );
   if (
-    body?.redirectUrl &&
     response.status === 400 &&
-    result?.statusCode === 400 &&
-    result.messages === 'redirectUrl is not supported on payment requests and was not saved'
+    body?.paymentMethod &&
+    /not available|disabled|unsupported|invalid payment method/i.test(result?.messages || '')
   ) {
-    return mayar(path, { ...body, redirectUrl: undefined });
+    check(false, 400, 'Metode pembayaran ini sedang tidak tersedia.');
   }
   check(
     response.ok &&
@@ -43,10 +46,11 @@ async function mayar(path, body) {
       result.statusCode >= 200 &&
       result.statusCode < 300,
     502,
-    'Mayar belum dapat memproses permintaan. Periksa status tagihan sebelum mencoba lagi.',
+    'Pembayaran belum bisa diproses. Periksa status tagihan sebelum mencoba lagi.',
   );
+  if (path.endsWith('/close')) return;
   const { data } = result;
-  check(z.uuid().safeParse(data?.id).success, 502, 'ID pembayaran Mayar tidak valid.');
+  check(z.uuid().safeParse(data?.id).success, 502, 'ID pembayaran tidak valid.');
   return data;
 }
 
@@ -64,6 +68,8 @@ const labels = {
   'va/permata': 'Permata',
   'va/cimb': 'CIMB Niaga',
   'va/bjb': 'BJB',
+  'retail/alfamart': 'Alfamart',
+  'retail/indomaret': 'Indomaret',
 };
 let channels;
 let loading;
@@ -78,8 +84,10 @@ export async function paymentMethods() {
             .filter((c) => c.status === true)
             .map((c) => (c.type === 'qris' ? 'qris' : c.type + '/' + String(c.code).toLowerCase())),
         );
+        // Some merchants report active retail channels but cannot issue cashier codes.
+        const retail = new Set((env.CHECKOUT_RETAIL_CHANNELS || '').split(',').map((code) => code.trim()));
         const methods = Object.entries(labels)
-          .filter(([id]) => active.has(id))
+          .filter(([id]) => active.has(id) && (!id.startsWith('retail/') || retail.has(id.slice(7))))
           .map(([id, label]) => ({ id, label }));
         channels = { methods, until: Date.now() + 300000 };
         return methods;
@@ -90,24 +98,75 @@ export async function paymentMethods() {
   }
   return loading;
 }
-function paymentCode(method, data) {
-  // Only use codes returned by Mayar for this request. A checkout URL is not a QRIS code.
-  const value = data.paymentCode ?? data.payment?.code ?? data.qrisString ?? data.virtualAccountNumber;
-  if (typeof value !== 'string') return null;
-  if (method === 'qris' && /^000201[ -~]{20,1500}6304[0-9A-Fa-f]{4}$/.test(value)) return value;
-  if (method?.startsWith('va/') && /^\d{8,24}$/.test(value)) return value;
+const walletHosts = [
+  'xendit.co',
+  'dana.id',
+  'gopay.co.id',
+  'gojek.com',
+  'shopee.co.id',
+  'shopeepay.co.id',
+  'linkaja.id',
+];
+function walletUrl(value) {
+  if (typeof value !== 'string' || !URL.canParse(value)) return null;
+  const url = new URL(value);
+  if (url.protocol !== 'https:' || url.port || url.username || url.password) return null;
+  return walletHosts.some((host) => url.hostname === host || url.hostname.endsWith('.' + host))
+    ? url.href
+    : null;
+}
+export function directCode(method, data, total) {
+  const detail = data.paymentDetail;
+  if (!detail || detail.errorMessage) return null;
+  const [kind, channel] = method.split('/');
+  const part = {
+    qris: detail.qr_code,
+    va: detail.virtual_account,
+    retail: detail.over_the_counter,
+    ewallet: detail.ewallet,
+  }[kind];
+  if (!part || (part.currency && part.currency !== 'IDR') || (part.amount != null && part.amount !== total))
+    return null;
+  const props = part.channel_properties;
+  if (kind === 'qris') {
+    const raw = props?.qr_string;
+    return typeof raw === 'string' && /^000201[ -~]{20,1500}6304[0-9A-Fa-f]{4}$/.test(raw) ? raw : null;
+  }
+  if (part.channel_code != null && typeof part.channel_code !== 'string') return null;
+  const bank = part.channel_code?.toLowerCase().replace(/^id_/, '');
+  if (bank && bank !== channel && !(bank === 'alfa_group' && channel === 'alfamart')) return null;
+  if (kind === 'va') {
+    const number = props?.virtual_account_number;
+    return typeof number === 'string' && /^\d{8,24}$/.test(number) ? number : null;
+  }
+  if (kind === 'retail') {
+    const number = props?.payment_code;
+    return typeof number === 'string' && /^[A-Za-z0-9-]{4,40}$/.test(number) ? number : null;
+  }
+  if (kind === 'ewallet' && Array.isArray(detail.actions)) {
+    for (const action of detail.actions) {
+      const url = walletUrl(action?.url);
+      if (url && (!action.method || action.method === 'GET')) return url;
+    }
+  }
   return null;
+}
+export function methodLabel(method) {
+  const label = labels[method] || 'Pembayaran Eduwikan';
+  return method?.startsWith('va/') ? label + ' VA' : label;
 }
 export function instructions(order) {
   const active = order.status === 'PENDING' && order.expiresAt > new Date();
+  const wallet = order.paymentMethod?.startsWith('ewallet/');
   return {
     id: order.id,
     amount: order.total,
     expiresAt: order.expiresAt,
     method: order.paymentMethod,
-    label: labels[order.paymentMethod] || 'Mayar',
-    code: active ? order.paymentCode : null,
-    link: active ? order.paymentUrl : null,
+    label: methodLabel(order.paymentMethod),
+    code: active && !wallet ? order.paymentCode : null,
+    action: active && wallet ? walletUrl(order.paymentCode) : null,
+    awaitingCode: !order.mayarId,
   };
 }
 export async function checkout(req, res) {
@@ -123,7 +182,7 @@ export async function checkout(req, res) {
     const current = await db.order.findUniqueOrThrow({ where: { id: existing.id } });
     if (current.status === 'PENDING') {
       check(
-        current.paymentUrl && current.total === product.price && current.expiresAt > new Date(),
+        current.mayarId && current.expiresAt > new Date(),
         409,
         'Tagihan masih diproses. Cek riwayat pembayaran.',
       );
@@ -132,13 +191,11 @@ export async function checkout(req, res) {
   }
   const phone = mobile.parse(req.body.mobile);
   const method = req.body.paymentMethod;
-  if (method !== undefined) {
-    check(
-      (await paymentMethods()).some((m) => m.id === method),
-      400,
-      'Metode pembayaran tidak tersedia.',
-    );
-  }
+  check(
+    typeof method === 'string' && (await paymentMethods()).some((m) => m.id === method),
+    400,
+    'Metode pembayaran tidak tersedia.',
+  );
   const code = req.body.referral;
   const affiliate = code
     ? await db.affiliate.findFirst({
@@ -153,6 +210,7 @@ export async function checkout(req, res) {
         409,
         'Produk sudah aktif.',
       );
+      await tx.profile.update({ where: { id: userId, active: true }, data: { mobile: phone } });
       return tx.order.create({
         data: {
           pendingKey,
@@ -176,33 +234,21 @@ export async function checkout(req, res) {
       amount: order.total,
       expiredAt: expiresAt.toISOString(),
       description: product.title + ' · ' + order.id,
-      // In-app checkout stays open until the server confirms payment. Never load a nested dashboard.
-      redirectUrl: req.body.embedded === true ? undefined : origin + '/dashboard/produk?order=' + order.id,
     });
     check(
       (data.transactionId == null || z.uuid().safeParse(data.transactionId).success) &&
-        URL.canParse(data.link) &&
         (data.amount == null || data.amount === order.total),
       502,
-      'Data tagihan Mayar tidak lengkap.',
+      'Data tagihan tidak sesuai.',
     );
-    const link = new URL(data.link);
-    check(
-      link.protocol === 'https:' &&
-        !link.username &&
-        !link.password &&
-        !link.port &&
-        /(^|\.)(myr\.id|mayar\.id)$/.test(link.hostname),
-      502,
-      'Domain checkout tidak sesuai mode Mayar. Hubungi admin.',
-    );
+    const providerExpiry = Date.parse(data.expiredAt);
     const saved = await db.order.update({
       where: { id: order.id },
       data: {
         mayarId: data.id,
         transactionId: data.transactionId,
-        paymentUrl: link.href,
-        paymentCode: paymentCode(method, data),
+        ...(Number.isFinite(providerExpiry) && { expiresAt: new Date(Math.min(+expiresAt, providerExpiry)) }),
+        paymentCode: directCode(method, data, order.total),
       },
     });
     res.json(instructions(saved));
@@ -240,7 +286,7 @@ export async function reconcile(order) {
     !['expired', 'failed', 'closed'].includes(data.status) &&
     !(data.status === 'unpaid' && order.expiresAt < new Date())
   )
-    return;
+    return data.status;
   await db.$transaction(async (tx) => {
     const updated = await tx.order.updateMany({
       where: { id: order.id, status: 'PENDING' },
@@ -263,6 +309,22 @@ export async function reconcile(order) {
     }
     await audit(tx, order.userId, 'pembelian', 'Pembayaran lunas ' + order.id);
   });
+}
+// A legacy or incomplete request cannot be paid in-app. Only its owner can
+// explicitly close it, and only after verifying that the provider still sees it as unpaid.
+export async function closeIncomplete(req, res) {
+  const order = await db.order.findFirstOrThrow({
+    where: { id: z.uuid().parse(req.params.key), userId: req.user.id, status: 'PENDING', paymentCode: null },
+  });
+  check(order.mayarId, 409, 'Tagihan masih dibuat.');
+  const status = await reconcile(order);
+  if (status === 'unpaid') {
+    await mayar('payments/' + encodeURIComponent(order.mayarId) + '/close', {});
+    await reconcile(order);
+  }
+  const current = await db.order.findUniqueOrThrow({ where: { id: order.id } });
+  check(current.status !== 'PENDING', 409, 'Penutupan belum terkonfirmasi. Periksa status lagi.');
+  res.json({ ok: true });
 }
 export async function webhook(req, res) {
   const token = Buffer.from(String(req.query.token || ''));

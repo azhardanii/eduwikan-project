@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { db, url, anon, authenticate, admin, check, audit } from './common.js';
 import { change, ready, withMaterials } from './catalog.js';
 import { dashboard, save, apply } from './dashboard.js';
-import { enabled, checkout, webhook, reconcile, paymentMethods } from './payments.js';
+import { enabled, checkout, webhook, reconcile, paymentMethods, closeIncomplete } from './payments.js';
 import { download, upload } from './storage.js';
 export const app = express();
 app.set('trust proxy', 1);
@@ -16,14 +16,7 @@ app.use(
       directives: {
         'connect-src': ["'self'", ...(url ? [url] : [])],
         'img-src': ["'self'", 'data:', 'blob:', 'https:'],
-        'frame-src': [
-          'https://www.youtube.com',
-          'https://www.youtube-nocookie.com',
-          'https://*.myr.id',
-          'https://*.mayar.id',
-          'https://mayar.id',
-          'https://myr.id',
-        ],
+        'frame-src': ['https://www.youtube.com', 'https://www.youtube-nocookie.com'],
         'worker-src': ["'self'", 'blob:'],
         'script-src': ["'self'", "'wasm-unsafe-eval'"],
         'upgrade-insecure-requests': process.env.NODE_ENV === 'production' ? [] : null,
@@ -83,6 +76,7 @@ app.post(
   rateLimit({ windowMs: 60000, limit: 5, keyGenerator: (req) => req.user.id }),
   checkout,
 );
+app.post('/api/orders/:key/close-incomplete', closeIncomplete);
 app.post('/api/orders/:key/check', async (req, res) => {
   const order = await db.order.findFirstOrThrow({
     where: { id: z.uuid().parse(req.params.key), ...(req.user.role !== 'ADMIN' && { userId: req.user.id }) },

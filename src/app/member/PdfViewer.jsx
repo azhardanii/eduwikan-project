@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { FileText, Loader2, Minus, Plus } from 'lucide-react';
+import { FileText, Loader2, Maximize, Minimize, Minus, Plus } from 'lucide-react';
 import { loadPdf } from '../pdfStore';
 
 // pdf.js is ~1 MB, so it's only loaded when a PDF is opened.
@@ -17,52 +17,147 @@ function getPdfjs() {
   return pdfjsPromise;
 }
 
-/** Renders every page of a stored PDF onto canvases, so it reads the same on
- *  desktop and phones (mobile browsers can't show PDFs inside a page). */
-export function PdfViewer({ pdf }) {
-  const pagesRef = useRef(null);
-  const [state, setState] = useState({ status: 'loading', pages: 0 });
-  const [zoom, setZoom] = useState(1);
+// Keep page dimensions in the layout, but only allocate pixels near the viewport.
+function PdfPage({ doc, number, ratio, scroller }) {
+  const ref = useRef(null);
+  const [visible, setVisible] = useState(false);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    const observer = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting), {
+      root: scroller.current,
+      rootMargin: '600px 0px',
+    });
+    observer.observe(ref.current);
+    return () => observer.disconnect();
+  }, [scroller]);
 
   useEffect(() => {
-    if (!pdf?.fileId) return undefined;
+    if (!visible) return;
+    const wrapper = ref.current;
+    let task;
     let cancelled = false;
-    let doc;
+    async function render() {
+      try {
+        const page = await doc.getPage(number);
+        if (cancelled) return;
+        const base = page.getViewport({ scale: 1 });
+        wrapper.style.aspectRatio = String(base.width / base.height);
+        const canvas = wrapper.querySelector('canvas');
+        const width = Math.min(
+          wrapper.clientWidth * window.devicePixelRatio,
+          3000,
+          (3800 * base.width) / base.height,
+        );
+        const viewport = page.getViewport({ scale: width / base.width });
+        canvas.width = Math.floor(viewport.width);
+        canvas.height = Math.floor(viewport.height);
+        task = page.render({ canvasContext: canvas.getContext('2d'), viewport });
+        await task.promise;
+      } catch (error) {
+        if (!cancelled && error.name !== 'RenderingCancelledException') setFailed(true);
+      }
+    }
+    let timer;
+    const resize = new ResizeObserver(() => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        task?.cancel();
+        render();
+      }, 80);
+    });
+    resize.observe(wrapper);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+      task?.cancel();
+      resize.disconnect();
+    };
+  }, [visible, doc, number]);
+
+  return (
+    <div
+      ref={ref}
+      style={{ aspectRatio: ratio }}
+      className="mb-3 overflow-hidden rounded-lg bg-white shadow-sm last:mb-0"
+    >
+      {failed ? (
+        <p className="p-4">Halaman {number} gagal dimuat.</p>
+      ) : (
+        visible && <canvas className="block h-full w-full" aria-label={`Halaman ${number}`} />
+      )}
+    </div>
+  );
+}
+
+export function PdfViewer({ pdf }) {
+  const viewer = useRef(null);
+  const scroller = useRef(null);
+  const [state, setState] = useState({ status: 'loading' });
+  const [zoom, setZoom] = useState(1);
+  const [expanded, setExpanded] = useState(false);
+
+  useEffect(() => {
+    if (!pdf?.fileId) return;
+    let cancelled = false;
+    let loading;
     (async () => {
       try {
-        setState({ status: 'loading', pages: 0 });
+        setState({ status: 'loading' });
         const [pdfjs, blob] = await Promise.all([getPdfjs(), loadPdf(pdf.fileId)]);
-        if (!blob) throw new Error('missing');
-        doc = await pdfjs.getDocument({ data: new Uint8Array(await blob.arrayBuffer()) }).promise;
+        const data = new Uint8Array(await blob.arrayBuffer());
         if (cancelled) return;
-        const container = pagesRef.current;
-        container.replaceChildren();
-        const width = container.clientWidth;
-        const ratio = window.devicePixelRatio || 1;
-        for (let n = 1; n <= doc.numPages; n += 1) {
-          const page = await doc.getPage(n);
-          if (cancelled) return;
-          const base = page.getViewport({ scale: 1 });
-          const viewport = page.getViewport({ scale: (width / base.width) * zoom });
-          const canvas = document.createElement('canvas');
-          canvas.width = Math.floor(viewport.width * ratio);
-          canvas.height = Math.floor(viewport.height * ratio);
-          canvas.style.width = `${Math.floor(viewport.width)}px`;
-          canvas.className = 'mx-auto mb-3 block max-w-none rounded-lg bg-white shadow-sm last:mb-0';
-          canvas.setAttribute('aria-label', `Halaman ${n}`);
-          container.appendChild(canvas);
-          await page.render({ canvasContext: canvas.getContext('2d'), viewport, transform: ratio !== 1 ? [ratio, 0, 0, ratio, 0, 0] : null }).promise;
-          if (n === 1) setState({ status: 'ready', pages: doc.numPages });
-        }
+        loading = pdfjs.getDocument({ data });
+        const doc = await loading.promise;
+        const first = (await doc.getPage(1)).getViewport({ scale: 1 });
+        if (!cancelled)
+          setState({ status: 'ready', pages: doc.numPages, doc, ratio: first.width / first.height });
       } catch {
-        if (!cancelled) setState({ status: 'error', pages: 0 });
+        if (!cancelled) setState({ status: 'error' });
       }
     })();
     return () => {
       cancelled = true;
-      doc?.destroy();
+      loading?.destroy();
     };
-  }, [pdf?.fileId, zoom]);
+  }, [pdf?.fileId]);
+
+  useEffect(() => {
+    const sync = () => setExpanded(document.fullscreenElement === viewer.current);
+    document.addEventListener('fullscreenchange', sync);
+    return () => document.removeEventListener('fullscreenchange', sync);
+  }, []);
+
+  useEffect(() => {
+    if (!expanded) return;
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const escape = (e) => {
+      if (e.key === 'Escape' && !document.fullscreenElement) setExpanded(false);
+    };
+    document.addEventListener('keydown', escape);
+    return () => {
+      document.body.style.overflow = overflow;
+      document.removeEventListener('keydown', escape);
+    };
+  }, [expanded]);
+
+  async function toggleFullscreen() {
+    const element = viewer.current;
+    if (expanded) {
+      if (document.fullscreenElement === element) await document.exitFullscreen();
+      else setExpanded(false);
+      return;
+    }
+    if (document.fullscreenEnabled && element.requestFullscreen) {
+      try {
+        await element.requestFullscreen();
+        return;
+      } catch {
+        // The browser can deny native fullscreen. Expand within the tab instead.
+      }
+    }
+    if (element.isConnected) setExpanded(true);
+  }
 
   if (!pdf?.fileId) {
     return (
@@ -75,23 +170,66 @@ export function PdfViewer({ pdf }) {
   }
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-ew-line bg-ew-bg">
-      <div className="flex items-center justify-between gap-3 border-b border-ew-line bg-white px-4 py-2.5">
+    <div
+      ref={viewer}
+      className={`flex flex-col overflow-hidden bg-ew-bg ${expanded ? 'fixed inset-0 z-[100] h-dvh w-full' : 'rounded-2xl border border-ew-line'}`}
+    >
+      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-ew-line bg-white px-2 py-2.5 sm:px-4">
         <p className="truncate text-sm text-ew-muted">{state.pages ? `${state.pages} halaman` : pdf.name}</p>
-        <div className="flex items-center gap-1">
-          <button type="button" onClick={() => setZoom((z) => Math.max(0.6, +(z - 0.2).toFixed(1)))} aria-label="Perkecil" className="rounded-lg p-1.5 hover:bg-ew-bg"><Minus className="h-4 w-4" /></button>
-          <span className="w-12 text-center text-sm font-semibold text-ew-ink">{Math.round(zoom * 100)}%</span>
-          <button type="button" onClick={() => setZoom((z) => Math.min(2.4, +(z + 0.2).toFixed(1)))} aria-label="Perbesar" className="rounded-lg p-1.5 hover:bg-ew-bg"><Plus className="h-4 w-4" /></button>
+        <div className="flex shrink-0 items-center gap-1">
+          <button
+            type="button"
+            onClick={() => setZoom((z) => Math.max(0.6, +(z - 0.2).toFixed(1)))}
+            aria-label="Perkecil"
+            className="rounded-lg p-1.5 hover:bg-ew-bg"
+          >
+            <Minus className="h-4 w-4" />
+          </button>
+          <span className="w-12 text-center text-sm font-semibold text-ew-ink">
+            {Math.round(zoom * 100)}%
+          </span>
+          <button
+            type="button"
+            onClick={() => setZoom((z) => Math.min(2.4, +(z + 0.2).toFixed(1)))}
+            aria-label="Perbesar"
+            className="rounded-lg p-1.5 hover:bg-ew-bg"
+          >
+            <Plus className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            onClick={toggleFullscreen}
+            aria-label={expanded ? 'Keluar dari layar penuh' : 'Layar penuh'}
+            title={expanded ? 'Keluar dari layar penuh' : 'Layar penuh'}
+            className="ml-1 flex items-center gap-2 rounded-lg bg-ew-navy px-3 py-2 text-sm font-semibold text-white hover:bg-ew-navy-deep"
+          >
+            {expanded ? <Minimize size={17} /> : <Maximize size={17} />}
+            <span className="hidden sm:inline">{expanded ? 'Keluar' : 'Layar penuh'}</span>
+          </button>
         </div>
       </div>
-      <div className="max-h-[78vh] overflow-auto p-3 sm:p-5" onContextMenu={(e) => e.preventDefault()}>
+      <div
+        ref={scroller}
+        className={`min-h-0 overflow-auto overscroll-contain p-3 sm:p-5 ${expanded ? 'flex-1' : 'max-h-[78vh]'}`}
+        onContextMenu={(e) => e.preventDefault()}
+      >
         {state.status === 'loading' && (
-          <p className="flex items-center justify-center gap-2 py-16 text-ew-muted"><Loader2 className="h-5 w-5 animate-spin" /> Membuka PDF...</p>
+          <p className="flex items-center justify-center gap-2 py-16 text-ew-muted">
+            <Loader2 className="h-5 w-5 animate-spin" /> Membuka PDF...
+          </p>
         )}
         {state.status === 'error' && (
-          <p className="py-16 text-center text-ew-muted">PDF-nya nggak bisa dibuka. Coba muat ulang halaman, atau kabari admin.</p>
+          <p className="py-16 text-center text-ew-muted">
+            PDF-nya nggak bisa dibuka. Coba muat ulang halaman, atau kabari admin.
+          </p>
         )}
-        <div ref={pagesRef} />
+        {state.doc && (
+          <div className="mx-auto" style={{ width: Math.round(zoom * 100) + '%' }}>
+            {Array.from({ length: state.pages }, (_, i) => (
+              <PdfPage key={i} doc={state.doc} number={i + 1} ratio={state.ratio} scroller={scroller} />
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );

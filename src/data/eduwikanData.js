@@ -8,7 +8,7 @@ export const PRODUCTS = [
     subtitle:
       'Modul online bertahap dari dasar, studi kasus kerja admin nyata, dan shortcut agar kerja lebih cepat.',
     ctaLabel: 'Mulai Belajar',
-    href: 'https://dewimalini.myr.id/pl/FileExceldari0',
+    href: '/login?buy=excel',
     featured: false,
     highlights: [
       'Materi step-by-step dari basic',
@@ -24,7 +24,7 @@ export const PRODUCTS = [
     subtitle:
       'Paket all-in laporan keuangan otomatis siap pakai untuk UMKM, freelancer, dan bisnis kecil.',
     ctaLabel: 'Paling Laris',
-    href: 'https://dewimalini.myr.id/pl/all-in-template-laporan-keuangan-dan-bisnis-siap-pakai',
+    href: '/login?buy=accounting',
     featured: true,
     highlights: [
       'Otomatisasi jurnal ke laporan keuangan',
@@ -40,7 +40,7 @@ export const PRODUCTS = [
     subtitle:
       'Berkas lengkap lamaran kerja: CV ATS-friendly, portofolio, surat lamaran, body email, hingga contekan wawancara.',
     ctaLabel: 'Mulai Belajar',
-    href: 'https://dewimalini.myr.id/pl/berkas-lengkap-template-portofolio-cv-surat-lamaran-kerja-body-email-contekan-wawancara-kerja',
+    href: '/login?buy=career',
     featured: false,
     highlights: [
       'Template CV & portofolio ATS-friendly',
@@ -73,7 +73,7 @@ export const PRODUCTS = [
     subtitle:
       'Bagian dari paket Template Bisnis: pantau pemasukan, pengeluaran, dan laba bersih tanpa perlu paham akuntansi rumit.',
     ctaLabel: 'Lihat Detail',
-    href: 'https://dewimalini.myr.id/pl/all-in-template-laporan-keuangan-dan-bisnis-siap-pakai',
+    href: '/login?buy=accounting',
     featured: false,
   },
   {

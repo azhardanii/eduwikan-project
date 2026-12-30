@@ -17,10 +17,6 @@ const product = z.object({
   description: z.string().max(8000),
   price: z.number().int().positive().max(2e9),
   sellOnline: z.boolean(),
-  mayarUrl: z
-    .string()
-    .regex(/^https:\/\/[\w.-]+\.myr\.id\//)
-    .or(z.literal('')),
   features: z.array(title).max(80),
   accessIds: z.array(id).max(300),
 });
@@ -64,7 +60,7 @@ export async function change(req, res) {
           const links = accessIds.map((materialId, position) => ({ position, materialId }));
           await tx.product.upsert({
             where: { id: key },
-            create: { id: key, ...fields, position: await tx.product.count(), materials: { create: links } },
+            create: { id: key, mayarUrl: '', ...fields, position: await tx.product.count(), materials: { create: links } },
             update: { ...fields, materials: { deleteMany: {}, create: links } },
           });
         }
