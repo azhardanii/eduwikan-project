@@ -94,7 +94,7 @@ export const ACTIVITY_TYPES = [
   { id: 'admin', label: 'Aksi admin' },
 ];
 
-export const MAYAR_AFFILIATE_INVITE_URL = 'https://web.mayar.id/sign-in/referral/UYJ3Jne';
+export const MAYAR_AFFILIATE_INVITE_URL = 'https://web.mayar.id/sign-in/referral/N3XY1AJ';
 export const MAYAR_DASHBOARD_URL = 'https://web.mayar.id';
 
 /** "Budi Sentosa Jaya" -> "BUDISJ" */
