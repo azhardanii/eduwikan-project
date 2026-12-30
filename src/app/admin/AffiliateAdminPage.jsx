@@ -14,7 +14,7 @@ const ORDER = ['PENDING', 'APPROVED', 'REJECTED'];
 export function AffiliateAdminPage() {
   const { affiliates, products, mutate } = useAdmin();
   const [stopping, setStopping] = useState(null);
-  const linked = products.filter((p) => p.mayarUrl && p.sellOnline && p.mayarActive);
+  const linked = products.some((p) => p.mayarUrl && p.sellOnline && p.mayarActive);
   const rows = [...affiliates].sort((a, b) => ORDER.indexOf(a.status) - ORDER.indexOf(b.status));
   const waiting = rows.filter((a) => a.status === 'PENDING').length;
   return (
@@ -36,7 +36,6 @@ export function AffiliateAdminPage() {
         <ul className="divide-y divide-ew-line">
           {rows.map((a) => {
             const [label, tone] = STATUS[a.status];
-            const missing = linked.filter((p) => !a.links[p.id]?.startsWith(p.mayarUrl + '?ma='));
             return (
               <li
                 key={a.userId}
@@ -46,7 +45,6 @@ export function AffiliateAdminPage() {
                   <div className="flex flex-wrap items-center gap-2">
                     <strong className="break-words text-ew-ink">{a.name || a.user.name}</strong>
                     <Tag tone={tone}>{label}</Tag>
-                    {a.status !== 'REJECTED' && !missing.length && <Tag tone="green">Link lengkap</Tag>}
                   </div>
                   <p className="mt-1 break-words text-sm text-ew-muted">
                     Mayar: {a.email || 'belum diisi'} · Akun: {a.user.email} · WhatsApp: {a.whatsapp}
@@ -54,9 +52,13 @@ export function AffiliateAdminPage() {
                   <p className="mt-1 text-sm text-ew-ink">
                     Kode <strong>{a.code}</strong> · {a._count.orders} pembelian lunas
                   </p>
-                  {a.status !== 'REJECTED' && missing.length > 0 && (
+                  {a.mayarCode ? (
+                    <p className="mt-1 break-all text-sm text-ew-ink">
+                      Kode Mayar <strong>{a.mayarCode}</strong>
+                    </p>
+                  ) : (
                     <p className="mt-1 text-sm font-semibold text-rose-700">
-                      Menunggu link dari affiliate: {missing.map((p) => p.title).join(', ')}
+                      Menunggu link Mayar dari affiliate
                     </p>
                   )}
                 </div>
@@ -73,7 +75,7 @@ export function AffiliateAdminPage() {
                   {a.status !== 'APPROVED' && (
                     <button
                       type="button"
-                      disabled={missing.length > 0 || !linked.length}
+                      disabled={!a.mayarCode || !linked}
                       onClick={() => mutate('affiliates', a.userId, { status: 'APPROVED' })}
                       className="min-h-11 rounded-xl bg-ew-yellow px-4 py-2 font-bold hover:bg-ew-yellow-hover disabled:cursor-not-allowed disabled:opacity-50"
                     >

@@ -51,10 +51,10 @@ Server memeriksa antrean tiap dua menit. Jika status terlambat, periksa riwayat 
 
 ## Program affiliate
 
-Mayar menghitung dan membayar komisi. Eduwikan menyimpan pengajuan, kode referral, dan link affiliate Mayar tiap produk. Tarif komisi diatur di dashboard Mayar.
+Mayar menghitung dan membayar komisi. Eduwikan menyimpan pengajuan, kode referral, dan kode `?ma=` Mayar milik affiliate. Tarif komisi diatur di dashboard Mayar.
 
-1. Member mendaftar di Mayar lewat link undangan (`MAYAR_AFFILIATE_INVITE_URL` di `src/data/appData.js`), lalu mengirim formulir di menu Affiliate. Semua link affiliate Mayar ditempel sekaligus di satu kotak dan server memasangkannya ke produk. Link boleh menyusul setelah pengajuan.
-2. Admin menerima akun itu di Mayar, lalu menekan Setujui di menu Affiliate. Tombolnya aktif setelah semua produk online punya link. Link harus memuat `?ma=`, parameter yang dibaca halaman checkout Mayar.
+1. Member mendaftar di Mayar lewat link undangan (`MAYAR_AFFILIATE_INVITE_URL` di `src/data/appData.js`), lalu mengirim formulir di menu Affiliate. Affiliate menempel satu link affiliate Mayar dari produk mana saja. Kode `?ma=` di link itu sama untuk semua produk, jadi server membuat link produk lain sendiri. Link boleh menyusul setelah pengajuan.
+2. Admin menerima akun itu di Mayar, lalu menekan Setujui di menu Affiliate. Tombolnya aktif setelah link tersimpan. Halaman checkout Mayar membaca affiliate dari parameter `?ma=`.
 3. Affiliate membagikan `/?reff=KODE`. Browser pembeli menyimpan kode selama 30 hari dan kode terakhir menggantikan yang lama. Link lama `/?ref=KODE` tetap berlaku.
 4. Pembeli rujukan membayar di halaman produk Mayar lewat link affiliate. Pembeli tanpa rujukan tetap memakai checkout di aplikasi. Pembelian dengan link sendiri memakai checkout biasa dan tidak dihitung.
 
@@ -62,7 +62,7 @@ Setelah webhook `payment.received` datang, server membaca ulang transaksi dari M
 
 Pembayaran dengan email tanpa akun tersimpan di tabel `Purchase`. Akses terbuka saat pemilik email login, atau saat admin memilih akunnya di halaman Pembayaran. Aturan ini juga berlaku untuk penjualan langsung di halaman Mayar bagi produk yang terhubung.
 
-Saat ada produk online baru, setiap affiliate menambahkan linknya sendiri. Panel admin menampilkan link yang masih kurang, dan setiap perubahan link tercatat di Aktivitas. Saat menonaktifkan affiliate, cabut juga aksesnya di Mayar.
+Produk online baru langsung ikut tanpa langkah tambahan dari affiliate. Pastikan komisinya sudah diatur di Mayar. Setiap perubahan kode tercatat di Aktivitas. Kolom `Affiliate.links` tidak dipakai lagi dan bisa dihapus di rilis berikutnya. Saat menonaktifkan affiliate, cabut juga aksesnya di Mayar.
 
 ### Pembayaran dalam aplikasi
 

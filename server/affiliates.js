@@ -29,8 +29,7 @@ export async function apply(req, res) {
   };
   await db.$transaction(async (tx) => {
     await checkFree(tx, data.code, userId);
-    const previous = await tx.affiliate.findUnique({ where: { userId } });
-    if (req.body.links?.trim?.()) data.links = await readLinks(tx, userId, req.body.links, previous?.links);
+    if (req.body.link?.trim?.()) data.mayarCode = await readLink(tx, userId, req.body.link);
     const reapplied = await tx.affiliate.updateMany({
       where: { userId, status: 'REJECTED' },
       data: { ...data, status: 'PENDING' },
@@ -43,52 +42,37 @@ export async function apply(req, res) {
 
 const selling = { sellOnline: true, mayarActive: true, mayarUrl: { not: '' } };
 
-/** Sorts pasted Mayar affiliate links by product. Links to other products are ignored. */
-async function readLinks(tx, userId, text, current = {}) {
+/** Reads the affiliate's Mayar code from one product link. The same code works on every product. */
+async function readLink(tx, userId, text) {
   const pasted = z.string().max(20000).parse(text);
   const found = pasted.match(/(?:https?:\/\/)?[\w-]+\.myr\.id\/pl\/[^\s<>"',;]+/gi) || [];
-  const products = await tx.product.findMany({ where: selling });
-  const links = { ...current };
-  let matched = 0;
-  for (const raw of found) {
-    const url = raw.replace(/^(?:https?:\/\/)?/i, 'https://').replace(/[.)\]]+$/, '');
-    const product = products.find((p) => p.mayarUrl === productUrl(url));
-    if (!product) continue;
-    // Mayar's product page reads the affiliate from ?ma= and ignores every other parameter.
-    const code = new URL(url).searchParams.get('ma');
-    check(
-      /^[\w.~-]{1,200}$/.test(code || ''),
-      400,
-      'Link ' +
-        product.title +
-        ' tidak memuat ?ma=. Salin link affiliate dari dashboard Mayar, bukan link produk biasa.',
-    );
-    links[product.id] = product.mayarUrl + '?ma=' + code;
-    matched++;
-  }
+  const products = await tx.product.findMany({ where: { mayarUrl: { not: '' } } });
+  const urls = found
+    .map((raw) => raw.replace(/^(?:https?:\/\/)?/i, 'https://').replace(/[.)\]]+$/, ''))
+    .filter((url) => products.some((p) => p.mayarUrl === productUrl(url)));
+  check(urls.length, 400, 'Itu bukan link affiliate produk Eduwikan. Salin lagi dari dashboard Mayar.');
+  // Mayar's product page reads the affiliate from ?ma= and ignores every other parameter.
+  const codes = new Set(urls.map((url) => new URL(url).searchParams.get('ma') || ''));
+  const [code] = codes;
   check(
-    matched,
+    /^[\w.~-]{1,200}$/.test(code),
     400,
-    'Tidak ada link affiliate produk Eduwikan di teks itu. Salin lagi dari dashboard Mayar.',
+    'Link itu tidak memuat ?ma=. Salin link affiliate dari dashboard Mayar, bukan link produk biasa.',
   );
-  const others = await tx.affiliate.findMany({ where: { userId: { not: userId } } });
-  const shared = products.find((p) => links[p.id] && others.some((o) => o.links[p.id] === links[p.id]));
-  check(
-    !shared,
-    409,
-    'Link ' + shared?.title + ' sudah dipakai affiliate lain. Salin link dari akun Mayar kamu sendiri.',
-  );
-  return links;
+  check(codes.size === 1, 400, 'Link yang ditempel memuat kode ?ma= berbeda. Tempel satu link milikmu saja.');
+  const taken = await tx.affiliate.findFirst({ where: { mayarCode: code, userId: { not: userId } } });
+  check(!taken, 409, 'Link ini sudah dipakai affiliate lain. Salin link dari akun Mayar kamu sendiri.');
+  return code;
 }
 
-export async function saveLinks(req, res) {
+export async function saveLink(req, res) {
   const userId = req.user.id;
   await db.$transaction(async (tx) => {
     const current = await tx.affiliate.findUnique({ where: { userId } });
     check(current && current.status !== 'REJECTED', 409, 'Kirim pengajuan affiliate lebih dulu.');
-    const links = await readLinks(tx, userId, req.body.links, current.links);
-    await tx.affiliate.update({ where: { userId }, data: { links } });
-    await audit(tx, userId, 'data', 'Menyimpan link affiliate Mayar ' + current.code);
+    const mayarCode = await readLink(tx, userId, req.body.link);
+    await tx.affiliate.update({ where: { userId }, data: { mayarCode } });
+    await audit(tx, userId, 'data', 'Menyimpan kode Mayar ' + mayarCode + ' untuk affiliate ' + current.code);
   });
   res.json({ ok: true });
 }
@@ -97,14 +81,9 @@ export async function review(tx, userId, body) {
   const status = z.enum(['APPROVED', 'REJECTED']).parse(body.status);
   const affiliate = await tx.affiliate.findUniqueOrThrow({ where: { userId } });
   if (status === 'APPROVED') {
-    const products = await tx.product.findMany({ where: selling });
-    check(products.length, 409, 'Hubungkan produk ke link Mayar di Produk & Harga lebih dulu.');
-    const missing = products.filter((p) => !partnerUrl(affiliate, p)).map((p) => p.title);
-    check(
-      !missing.length,
-      409,
-      'Link belum lengkap: ' + missing.join(', ') + '. Minta affiliate melengkapinya.',
-    );
+    check(affiliate.mayarCode, 409, 'Affiliate ini belum menempel link Mayar-nya.');
+    const products = await tx.product.count({ where: selling });
+    check(products, 409, 'Hubungkan produk ke link Mayar di Produk & Harga lebih dulu.');
   }
   return tx.affiliate.update({ where: { userId }, data: { status } });
 }
@@ -123,8 +102,7 @@ export async function findAffiliate(user, value) {
   });
 }
 export function partnerUrl(affiliate, product) {
-  const url = affiliate?.links[product.id];
-  return product.mayarUrl && url?.startsWith(product.mayarUrl + '?ma=') ? url : null;
+  return affiliate?.mayarCode && product.mayarUrl ? product.mayarUrl + '?ma=' + affiliate.mayarCode : null;
 }
 
 export async function assignPurchase(tx, purchaseId, userId) {

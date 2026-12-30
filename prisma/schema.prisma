@@ -49,24 +49,24 @@ model Profile {
 }
 
 model Product {
-  id          String            @id
-  position    Int
-  short       String
-  emoji       String
-  brand       String
-  title       String
-  tagline     String
-  description String
-  price       Int
-  sellOnline  Boolean           @default(false)
-  mayarUrl    String
-  customFields String[]         @default([])
-  mayarActive Boolean           @default(true)
-  features    String[]
-  materials   ProductMaterial[]
-  items       OrderItem[]
-  grants      Enrollment[]
-  purchases   Purchase[]
+  id           String            @id
+  position     Int
+  short        String
+  emoji        String
+  brand        String
+  title        String
+  tagline      String
+  description  String
+  price        Int
+  sellOnline   Boolean           @default(false)
+  mayarUrl     String
+  customFields String[]          @default([])
+  mayarActive  Boolean           @default(true)
+  features     String[]
+  materials    ProductMaterial[]
+  items        OrderItem[]
+  grants       Enrollment[]
+  purchases    Purchase[]
 }
 
 model Material {
@@ -136,17 +136,19 @@ model Enrollment {
 }
 
 model Affiliate {
-  userId   String          @id @db.Uuid
-  user     Profile         @relation(fields: [userId], references: [id])
-  whatsapp String
-  code     String?         @unique
-  status   AffiliateStatus @default(PENDING)
-  name     String          @default("")
+  userId    String          @id @db.Uuid
+  user      Profile         @relation(fields: [userId], references: [id])
+  whatsapp  String
+  code      String?         @unique
+  status    AffiliateStatus @default(PENDING)
+  name      String          @default("")
   /// Email of the Mayar account that receives the commission.
-  email    String          @default("")
-  /// Mayar affiliate URL per product id, each carrying the ?ma= code.
-  links    Json            @default("{}")
-  orders   Order[]
+  email     String          @default("")
+  /// The ?ma= value Mayar uses for this affiliate on every product.
+  mayarCode String?         @unique
+  /// Unused since mayarCode. Kept so the previous release keeps working during a rolling deploy.
+  links     Json            @default("{}")
+  orders    Order[]
 }
 
 /// A verified payment made on a Mayar product page. userId stays empty until an account claims it.

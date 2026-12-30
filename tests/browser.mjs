@@ -38,7 +38,7 @@ async function affiliateScreens(page, base, users, capture) {
     sent = route.request().postDataJSON();
     if (sent.code === 'DIPAKAI')
       return route.fulfill({ status: 409, json: { error: 'Kode DIPAKAI sudah dipakai. Pilih kode lain.' } });
-    affiliate = { ...sent, status: 'PENDING', products: [], missing: offered };
+    affiliate = { ...sent, status: 'PENDING', products: offered, mayarCode: null };
     return route.fulfill({ json: { ok: true } });
   });
   const product = { ...state.products.find((p) => p.id === 'excel') || state.products[0], ready: true };
@@ -71,10 +71,10 @@ async function affiliateScreens(page, base, users, capture) {
   await page.getByText('Pengajuan sedang ditinjau').waitFor();
   assert.equal(sent.code, 'DEWI01');
   await shots('affiliate-pending');
-  await page.route('**/api/affiliate/links', (route) => {
-    if (!route.request().postDataJSON().links.includes('?ma='))
+  await page.route('**/api/affiliate/link', (route) => {
+    if (!route.request().postDataJSON().link.includes('?ma='))
       return route.fulfill({ status: 400, json: { error: 'Link Excel tidak memuat ?ma=.' } });
-    affiliate = { ...affiliate, products: offered, missing: [] };
+    affiliate = { ...affiliate, mayarCode: 'UYJ3Jne' };
     return route.fulfill({ json: { ok: true } });
   });
   await page.getByLabel('Link affiliate Mayar').fill('https://store.myr.id/pl/a');
@@ -82,11 +82,11 @@ async function affiliateScreens(page, base, users, capture) {
   await page.getByRole('alert').getByText('tidak memuat').waitFor();
   await page.getByLabel('Link affiliate Mayar').fill('https://store.myr.id/pl/a?ma=b');
   await page.getByRole('button', { name: 'Simpan link' }).click();
-  await page.getByText('Semua link sudah lengkap.').waitFor();
+  await page.getByText('Link Mayar tersambung').waitFor();
   assert.equal(await page.getByLabel('Link affiliate Mayar').isVisible(), false);
   await page.getByText('Ganti link').click();
   await page.getByLabel('Link affiliate Mayar').waitFor();
-  affiliate = { ...affiliate, status: 'APPROVED', products: offered.slice(0, 2), missing: offered.slice(2) };
+  affiliate = { ...affiliate, status: 'APPROVED' };
   await page.reload();
   await page.getByText(base + '/?reff=DEWI01').waitFor();
   await shots('affiliate-approved');
@@ -112,17 +112,16 @@ async function affiliateScreens(page, base, users, capture) {
   const open = page.getByRole('link', { name: 'Buka halaman pembayaran' });
   assert.equal(await open.getAttribute('href'), partner.action);
   await shots('partner-pay');
-  for (const path of ['member', 'affiliate', 'affiliate/links', 'checkout', 'payment-methods?*', 'orders/*/check'])
+  for (const path of ['member', 'affiliate', 'affiliate/link', 'checkout', 'payment-methods?*', 'orders/*/check'])
     await page.unroute('**/api/' + path);
 
   await signIn('admin');
   const admin = await (await page.request.get(base + '/api/admin', { headers: { Authorization: 'Bearer admin' } })).json();
   const entry = admin.affiliates[0];
-  const complete = Object.fromEntries(admin.products.map((p) => [p.id, p.mayarUrl + '?ma=x']));
   admin.affiliates = [
-    { ...entry, status: 'PENDING', links: complete },
-    { ...entry, userId: 'b', status: 'PENDING', links: {} },
-    { ...entry, userId: 'c', status: 'APPROVED', links: complete },
+    { ...entry, status: 'PENDING' },
+    { ...entry, userId: 'b', status: 'PENDING', mayarCode: null },
+    { ...entry, userId: 'c', status: 'APPROVED' },
   ];
   admin.purchases = [{ id: 'c', productId: admin.products[0].id, email: 'pembeli.dengan.email.panjang@example.com',
     name: 'Pembeli', amount: 99000, createdAt: new Date().toISOString() }];
@@ -133,7 +132,7 @@ async function affiliateScreens(page, base, users, capture) {
     return route.fulfill({ json: { ok: true } });
   });
   await page.goto(base + '/admin/affiliates');
-  await page.getByText('Menunggu link dari affiliate').waitFor();
+  await page.getByText('Menunggu link Mayar dari affiliate').waitFor();
   await shots('admin-affiliates');
   const approve = page.getByRole('button', { name: 'Setujui' });
   assert.equal(await approve.nth(1).isDisabled(), true);

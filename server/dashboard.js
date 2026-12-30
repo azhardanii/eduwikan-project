@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { claimPurchases, partnerUrl } from './affiliates.js';
+import { claimPurchases } from './affiliates.js';
 import { audit, check, db, mobile, title, id } from './common.js';
 import { ready, withMaterials } from './catalog.js';
 import { INTERVIEW_QUESTIONS } from './questions.js';
@@ -78,10 +78,8 @@ export async function dashboard(req, res) {
       name: me.affiliate.name,
       email: me.affiliate.email,
       whatsapp: me.affiliate.whatsapp,
-      products: products.filter((p) => partnerUrl(me.affiliate, p)).map((p) => p.id),
-      missing: products
-        .filter((p) => p.sellOnline && p.mayarActive && p.mayarUrl && !partnerUrl(me.affiliate, p))
-        .map((p) => p.id),
+      mayarCode: me.affiliate.mayarCode,
+      products: products.filter((p) => p.sellOnline && p.mayarActive && p.mayarUrl).map((p) => p.id),
     },
     canPay: enabled(),
     questions: materials.some((m) => m.type === 'career' && unlocked.has(m.id)) ? INTERVIEW_QUESTIONS : [],

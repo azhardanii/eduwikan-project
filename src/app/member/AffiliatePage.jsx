@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { Check, Clock, Copy, ExternalLink } from 'lucide-react';
 import { MAYAR_AFFILIATE_INVITE_URL, MAYAR_DASHBOARD_URL, generateReferralCode } from '../../data/appData';
 import { api } from '../session';
-import { Tag } from '../shared';
 import { useMember } from './memberStore';
 import { Card, PageTitle } from './ui';
 
@@ -10,52 +9,51 @@ const field =
   'mt-1.5 w-full rounded-xl border border-[#7F8DA3] bg-white px-4 py-3 text-base text-ew-ink focus:border-ew-navy';
 const external = { target: '_blank', rel: 'noopener noreferrer' };
 
-const linksHelp =
-  'Buka dashboard Mayar, salin link affiliate tiap produk, lalu tempel semuanya sekaligus. Urutannya bebas. Setiap link harus memuat ?ma=.';
-
-function LinksField({ id, value, onChange, required }) {
+function LinkField({ id, value, onChange, required }) {
   return (
     <div>
       <label htmlFor={id} className="block text-sm font-semibold text-ew-ink">
         Link affiliate Mayar
       </label>
       <p id={id + '-help'} className="mt-1 text-sm leading-relaxed text-ew-muted">
-        {linksHelp}
-        {!required && ' Belum punya linknya? Kosongkan dulu dan lengkapi nanti di halaman ini.'}
+        Salin <strong className="text-ew-ink">satu</strong> link affiliate dari dashboard Mayar, produk mana
+        saja. Eduwikan memakainya untuk semua produk.
+        {!required && ' Belum punya? Kosongkan dulu dan lengkapi nanti di halaman ini.'}
       </p>
-      <textarea
+      <input
         id={id}
-        rows={4}
+        type="text"
+        inputMode="url"
         required={required}
         maxLength={20000}
         spellCheck={false}
         autoCapitalize="off"
+        autoComplete="off"
         aria-describedby={id + '-help'}
-        placeholder="https://nama.myr.id/pl/produk?ma=..."
+        placeholder="https://nama.myr.id/pl/produk?ma=KODE"
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className={`${field} break-all`}
+        className={field}
       />
     </div>
   );
 }
 
-function LinksPanel({ affiliate, products }) {
+function LinkPanel({ affiliate, products }) {
   const { refresh, showToast } = useMember();
-  const [links, setLinks] = useState('');
+  const [link, setLink] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const missing = products.filter((p) => affiliate.missing.includes(p.id));
-  const rows = products.filter((p) => affiliate.products.includes(p.id) || affiliate.missing.includes(p.id));
+  const covered = products.filter((p) => affiliate.products.includes(p.id));
 
   async function submit(e) {
     e.preventDefault();
     setBusy(true);
     setError('');
     try {
-      await api('/affiliate/links', 'PUT', { links });
+      await api('/affiliate/link', 'PUT', { link });
       await refresh();
-      setLinks('');
+      setLink('');
       showToast('Link tersimpan');
     } catch (err) {
       setError(err.message);
@@ -65,8 +63,8 @@ function LinksPanel({ affiliate, products }) {
   }
 
   const form = (
-    <form onSubmit={submit} className="mt-5 space-y-3">
-      <LinksField id="mayar-links" required value={links} onChange={setLinks} />
+    <form onSubmit={submit} className="mt-4 space-y-3">
+      <LinkField id="mayar-link" required value={link} onChange={setLink} />
       {error && (
         <p role="alert" className="text-sm font-semibold text-rose-700">
           {error}
@@ -81,37 +79,35 @@ function LinksPanel({ affiliate, products }) {
     </form>
   );
 
+  if (!affiliate.mayarCode)
+    return (
+      <Card className="p-6 sm:p-7">
+        <h2 className="text-lg font-bold text-ew-ink">Sambungkan link Mayar</h2>
+        <p className="mt-1 text-[15px] text-ew-muted">Tanpa link ini, komisi belum bisa tercatat untukmu.</p>
+        {form}
+      </Card>
+    );
+
   return (
     <Card className="p-6 sm:p-7">
-      <h2 className="text-lg font-bold text-ew-ink">Link komisi per produk</h2>
+      <h2 className="text-lg font-bold text-ew-ink">Link Mayar tersambung</h2>
       <p className="mt-1 text-[15px] text-ew-muted">
-        {missing.length
-          ? missing.length + ' produk belum punya link, jadi belum menghasilkan komisi untukmu.'
-          : 'Semua link sudah lengkap.'}
+        Kode Mayar <strong className="break-all text-ew-ink">{affiliate.mayarCode}</strong> dipakai untuk
+        semua produk di bawah. Produk baru ikut otomatis.
       </p>
       <ul className="mt-4 divide-y divide-ew-line">
-        {rows.map((p) => {
-          const ok = affiliate.products.includes(p.id);
-          return (
-            <li key={p.id} className="flex items-center justify-between gap-3 py-3.5">
-              <span className="min-w-0 break-words font-semibold text-ew-ink">{p.title}</span>
-              <span className="shrink-0">
-                <Tag tone={ok ? 'green' : 'yellow'}>{ok ? 'Link tersimpan' : 'Belum ada link'}</Tag>
-              </span>
-            </li>
-          );
-        })}
+        {covered.map((p) => (
+          <li key={p.id} className="break-words py-3.5 font-semibold text-ew-ink">
+            {p.title}
+          </li>
+        ))}
       </ul>
-      {missing.length ? (
-        form
-      ) : (
-        <details className="mt-3">
-          <summary className="flex min-h-11 cursor-pointer items-center font-semibold text-ew-navy underline underline-offset-4">
-            Ganti link
-          </summary>
-          {form}
-        </details>
-      )}
+      <details className="mt-3">
+        <summary className="flex min-h-11 cursor-pointer items-center font-semibold text-ew-navy underline underline-offset-4">
+          Ganti link
+        </summary>
+        {form}
+      </details>
     </Card>
   );
 }
@@ -123,7 +119,7 @@ function ApplyForm({ previous }) {
     code: previous?.code || generateReferralCode(member.name),
     email: previous?.email || member.email,
     whatsapp: previous?.whatsapp || member.mobile || '',
-    links: '',
+    link: '',
   });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -229,7 +225,7 @@ function ApplyForm({ previous }) {
               />
             </label>
           </div>
-          <LinksField id="apply-links" value={form.links} onChange={(links) => setForm({ ...form, links })} />
+          <LinkField id="apply-link" value={form.link} onChange={(link) => setForm({ ...form, link })} />
           {error && (
             <p role="alert" className="text-sm font-semibold text-rose-700">
               {error}
@@ -267,9 +263,9 @@ function Pending({ affiliate, products }) {
           <div>
             <h2 className="text-xl font-bold text-ew-ink">Pengajuan sedang ditinjau</h2>
             <p className="mt-1.5 max-w-2xl text-[15px] leading-relaxed text-ew-muted">
-              {affiliate.missing.length
-                ? 'Admin bisa menyetujui setelah semua link affiliate Mayar kamu tersimpan. Lengkapi di bawah.'
-                : 'Data dan linkmu sudah lengkap. Link referral muncul di halaman ini setelah admin menyetujui.'}
+              {affiliate.mayarCode
+                ? 'Data dan linkmu sudah lengkap. Link referral muncul di halaman ini setelah admin menyetujui.'
+                : 'Admin bisa menyetujui setelah link Mayar kamu tersambung. Tempel linknya di bawah.'}
             </p>
           </div>
         </div>
@@ -286,7 +282,7 @@ function Pending({ affiliate, products }) {
           ))}
         </dl>
       </Card>
-      <LinksPanel affiliate={affiliate} products={products} />
+      <LinkPanel affiliate={affiliate} products={products} />
     </div>
   );
 }
@@ -343,7 +339,7 @@ function Approved({ affiliate, referrals, products }) {
         </div>
       </section>
 
-      <LinksPanel affiliate={affiliate} products={products} />
+      <LinkPanel affiliate={affiliate} products={products} />
     </div>
   );
 }
