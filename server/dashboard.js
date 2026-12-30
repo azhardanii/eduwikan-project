@@ -25,7 +25,7 @@ export async function dashboard(req, res) {
   check(!admin || me.role === 'ADMIN');
   const owned = me.grants.map((g) => g.productId);
   const products = await db.product.findMany({
-    where: admin ? {} : { OR: [{ sellOnline: true }, { id: { in: owned } }] },
+    where: admin ? {} : { OR: [{ sellOnline: true, mayarActive: true }, { id: { in: owned } }] },
     orderBy: { position: 'asc' },
     include: withMaterials,
   });
@@ -75,6 +75,7 @@ export async function dashboard(req, res) {
     questions: materials.some((m) => m.type === 'career' && unlocked.has(m.id)) ? INTERVIEW_QUESTIONS : [],
     products: products.map(({ materials, mayarUrl, ...p }) => ({
       ...p,
+      ...(admin && { mayarUrl }),
       ready: ready({ ...p, materials }),
       accessIds: materials.map((m) => m.materialId),
     })),

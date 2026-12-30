@@ -78,7 +78,17 @@ const incompleteId = randomUUID();
 let closed = false;
 let createCalls = 0;
 let detailStatus = 200;
+const mayarUrl = 'https://store.myr.id/pl/sample';
+const sample = {
+  __typename: 'PaymentLink', link: 'sample', name: 'Modul', status: 'active',
+  userId: process.env.MAYAR_USER_ID, paymentType: 'paid', amount: 22000, description: '$26',
+};
 global.fetch = async (url, opts) => {
+  if (url === mayarUrl) {
+    const row = JSON.stringify({ paymentLinkSSR: { getPaymentLinkByUsername: sample } });
+    const stream = '26:T9,<p>Hi</p>20:' + row + '\n';
+    return new Response('self.__next_f.push([1,' + JSON.stringify(stream) + '])');
+  }
   if (url === 'https://auth.example.com/auth/v1/user') {
     const key = opts.headers.authorization.split(' ')[1];
     if (!users[key]) return new Response('', { status: 401 });
@@ -221,6 +231,21 @@ try {
   await request('member', 'member', 400, 'PATCH', { role: 'ADMIN' });
   const admin = await request('admin', 'admin');
   assert.deepEqual(admin.paymentIssues, []);
+  const preview = 'admin/mayar-preview';
+  await request(preview, 'member', 403, 'POST', { mayarUrl });
+  await request(preview, 'admin', 400, 'POST', { mayarUrl: 'https://localhost/pl/sample' });
+  assert.equal((await request(preview, 'admin', 200, 'POST', { mayarUrl })).description, 'Hi');
+  await request('admin/products/sample', 'admin', 200, 'PUT', { mayarUrl, accessIds: ['career-tools'] });
+  await request('admin/products/copy', 'admin', 409, 'PUT', { mayarUrl: mayarUrl + '?ref=x' });
+  sample.amount = 27000;
+  await request('checkout', 'admin', 409, 'POST', { productId: 'sample', expectedPrice: 22000 });
+  const { refreshProduct } = await import('../server/mayarCatalog.js');
+  const saved = await db.product.findUniqueOrThrow({ where: { id: 'sample' } });
+  assert.equal(saved.price, 27000);
+  sample.status = 'inactive';
+  await refreshProduct(saved);
+  assert.equal((await request('products', null)).some(p => p.id === 'sample'), false);
+  await request('admin/products/sample', 'admin', 200, 'DELETE');
   process.env.MAYAR_SANDBOX = 'true';
   assert.equal((await request('member', 'member')).canPay, false);
   assert.deepEqual((await request('admin', 'admin')).paymentIssues, ['Aktifkan mode pembayaran produksi.']);
@@ -255,6 +280,7 @@ try {
   await request('checkout', 'member', 409, 'POST', { productId: 'career' });
   const product = {
     ...admin.products[0],
+    mayarUrl: '',
     short: 'Dokumen',
     title: 'Berkas belajar',
     price: 42000,

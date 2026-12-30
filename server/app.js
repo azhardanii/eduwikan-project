@@ -1,3 +1,4 @@
+import { readProduct } from './mayarCatalog.js';
 import { startQuiz, finishQuiz, certificates, verify } from './quiz.js';
 import express from 'express';
 import { resolve } from 'node:path';
@@ -89,7 +90,7 @@ app.get('/api/config', (req, res) => {
 });
 app.get('/api/products', async (req, res) => {
   const rows = await db.product.findMany({
-    where: { sellOnline: true },
+    where: { sellOnline: true, mayarActive: true },
     orderBy: { position: 'asc' },
     include: withMaterials,
   });
@@ -119,6 +120,7 @@ app.get('/api/payment-methods', async (_req, res) => {
 });
 app.patch('/api/member', save);
 app.post('/api/affiliate', apply);
+app.post('/api/admin/mayar-preview', admin, async (req,res) => res.json(await readProduct(req.body?.mayarUrl)));
 app.get('/api/admin', admin, dashboard);
 app.route('/api/admin/:kind/:key').put(admin, change).delete(admin, change);
 app.post(

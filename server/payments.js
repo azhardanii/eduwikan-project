@@ -1,3 +1,4 @@
+import { refreshProduct } from './mayarCatalog.js';
 import { timingSafeEqual } from 'node:crypto';
 import { db, env, check, id, mobile, audit } from './common.js';
 import { ready, withMaterials } from './catalog.js';
@@ -188,6 +189,13 @@ export async function checkout(req, res) {
       );
       return res.json(instructions(current));
     }
+  }
+  if (product.mayarUrl) {
+    const latest = await refreshProduct(product);
+    check(latest.mayarActive, 409, 'Produk Mayar sudah tidak aktif.');
+    check(latest.price === req.body.expectedPrice && latest.price === product.price, 409,
+      'Harga berubah. Muat ulang halaman untuk melihat harga terbaru.');
+    product.title = latest.title;
   }
   const phone = mobile.parse(req.body.mobile);
   const method = req.body.paymentMethod;

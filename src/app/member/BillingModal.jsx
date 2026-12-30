@@ -242,6 +242,7 @@ export function BillingModal({ product, onClose }) {
       const result = await api('/checkout', 'POST', {
         mobile: new FormData(e.currentTarget).get('mobile'),
         productId: product.id,
+        expectedPrice: product.price,
         paymentMethod: method,
         referral: sessionStorage.getItem('ref'),
       });

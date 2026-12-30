@@ -1,3 +1,4 @@
+import { readProduct } from './mayarCatalog.js';
 import { quizSchema } from './quiz.js';
 import { z } from 'zod';
 import { db, id, title, check, admins, audit } from './common.js';
@@ -49,23 +50,33 @@ export function complete(m) {
 }
 export const withMaterials = { materials: { orderBy: { position: 'asc' }, include: { material: true } } };
 export function ready(p) {
-  return p.sellOnline && p.materials.length > 0 && p.materials.every((r) => complete(r.material));
+  return p.sellOnline && p.mayarActive && p.materials.length > 0 && p.materials.every((r) => complete(r.material));
 }
 export async function change(req, res) {
   const key = id.parse(req.params.key);
   const kind = req.params.kind;
   const deleting = req.method === 'DELETE';
   const body = req.body;
+  const source = kind === 'products' && !deleting && body?.mayarUrl ? await readProduct(body.mayarUrl) : null;
   await db.$transaction(
     async (tx) => {
       if (kind === 'products') {
         if (deleting) await tx.product.delete({ where: { id: key } });
         else {
-          const { accessIds, ...fields } = product.parse(body);
+          if (source) {
+            const duplicate = await tx.product.findFirst({ where: { mayarUrl: source.mayarUrl, id: { not: key } } });
+            check(!duplicate, 409, 'Link Mayar sudah dipakai produk lain. Edit produk tersebut.');
+          }
+          const { accessIds, ...manual } = product.parse(source ? {
+            emoji: '📦', sellOnline: true, accessIds: [], ...body, ...source,
+            short: body.short?.trim() || source.title.split(/\s+/)[0],
+            brand: body.brand?.trim() || 'Eduwikan',
+          } : body);
+          const fields = { ...manual, ...(source || { mayarUrl: '', mayarActive: true }) };
           const links = accessIds.map((materialId, position) => ({ position, materialId }));
           await tx.product.upsert({
             where: { id: key },
-            create: { id: key, mayarUrl: '', ...fields, position: await tx.product.count(), materials: { create: links } },
+            create: { id: key, ...fields, position: await tx.product.count(), materials: { create: links } },
             update: { ...fields, materials: { deleteMany: {}, create: links } },
           });
         }

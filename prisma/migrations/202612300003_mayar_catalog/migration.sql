@@ -1,0 +1,1 @@
+ALTER TABLE "Product" ADD COLUMN "mayarActive" BOOLEAN NOT NULL DEFAULT true;

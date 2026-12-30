@@ -1,3 +1,4 @@
+import { api } from '../session';
 import {LessonEditor,lessonSource} from './LessonEditor'
 import {lessonError} from './lessonDocument'
 import {Loading} from '../Loading'
@@ -133,14 +134,34 @@ function AccessPicker({ value, onChange }) {
   );
 }
 
-const EMPTY_PRODUCT = { title: '', short: '', emoji: '📦', brand: '', tagline: '', description: '', price: '', sellOnline: true, features: [], accessIds: [] };
+const EMPTY_PRODUCT = { mayarUrl: '', title: '', short: '', emoji: '📦', brand: '', tagline: '', description: '', price: '', sellOnline: true, features: [], accessIds: [] };
 
 function ProductModal({ initial, onSave, onClose }) {
   const [form, setForm] = useState(() => ({ ...EMPTY_PRODUCT, ...initial, featuresText: (initial?.features || []).join('\n') }));
+  const linked = Boolean(form.mayarUrl.trim());
+  const [preview, setPreview] = useState(null);
+  useEffect(() => {
+    setPreview(null);
+    if (!linked) return;
+    let active = true;
+    const timer = setTimeout(async () => {
+      try {
+        const data = await api('/admin/mayar-preview', 'POST', { mayarUrl: form.mayarUrl });
+        if (active) setPreview(data);
+      } catch (err) {
+        if (active) setPreview({ error: err.message });
+      }
+    }, 500);
+    return () => { active = false; clearTimeout(timer); };
+  }, [linked, form.mayarUrl]);
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
 
   const submit = (e) => {
     e.preventDefault();
+    if (linked) {
+      if (preview?.title) onSave(form);
+      return;
+    }
     const { featuresText, ...rest } = form;
     onSave({
       ...rest,
@@ -159,13 +180,24 @@ function ProductModal({ initial, onSave, onClose }) {
       footer={
         <>
           <button type="button" onClick={onClose} className="rounded-xl border border-ew-line px-5 py-2.5 font-semibold">Batal</button>
-          <button type="submit" form="product-form" className="rounded-xl bg-ew-navy px-5 py-2.5 font-semibold text-white">Simpan</button>
+          <button type="submit" form="product-form" disabled={linked && !preview?.title} className="disabled:opacity-50 rounded-xl bg-ew-navy px-5 py-2.5 font-semibold text-white">Simpan</button>
         </>
       }
     >
       <form id="product-form" onSubmit={submit} className="space-y-5">
         <fieldset className="rounded-2xl border border-ew-line p-4">
-          <legend className="px-1 text-sm font-bold text-ew-ink">1. Nama dan harga produk</legend>
+          <legend className="px-1 text-sm font-bold text-ew-ink">1. Sumber produk</legend>
+          <label className="block text-sm font-semibold">Link produk Mayar
+            <input type="url" value={form.mayarUrl} onChange={set('mayarUrl')} placeholder="https://dewimalini.myr.id/pl/..." className={`${inputCls} mt-1.5`} />
+          </label>
+          <p className="mt-2 text-sm text-ew-muted">Nama, harga, deskripsi dan status diperbarui tiap 5 menit. Kosongkan untuk mengelola produk secara manual.</p>
+          {linked ? <div aria-live="polite" className="mt-3 text-sm">
+            {!preview ? 'Membaca produk Mayar…' : preview.error ? <span className="text-red-700">{preview.error}</span> : <>
+              <strong>{preview.title} · {formatRupiah(preview.price)}</strong>
+              {!preview.mayarActive && <p>Produk tidak aktif di Mayar dan disembunyikan dari katalog.</p>}
+              <p className="mt-2 max-h-32 overflow-auto whitespace-pre-line">{preview.description}</p>
+            </>}
+          </div> : (
           <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_180px]">
             <label className="block text-sm font-semibold text-ew-ink">Nama produk
               <input required value={form.title} onChange={set('title')} className={`${inputCls} mt-1.5`} />
@@ -174,7 +206,7 @@ function ProductModal({ initial, onSave, onClose }) {
               <input required type="number" min="1" value={form.price} onChange={set('price')} className={`${inputCls} mt-1.5`} />
               <span className="mt-1 block text-xs font-normal text-ew-muted">{form.price ? formatRupiah(Number(form.price)) : '-'}</span>
             </label>
-          </div>
+          </div>)}
         </fieldset>
 
         <fieldset className="rounded-2xl border border-ew-line p-4">
@@ -191,16 +223,18 @@ function ProductModal({ initial, onSave, onClose }) {
             <label className="block text-sm font-semibold text-ew-ink">Nama singkat (menu)
               <input value={form.short} onChange={set('short')} placeholder="Excel" className={`${inputCls} mt-1.5`} />
             </label>
-            <label className="block text-sm font-semibold text-ew-ink">Tagline
+            {!linked && <label className="block text-sm font-semibold text-ew-ink">Tagline
               <input value={form.tagline} onChange={set('tagline')} className={`${inputCls} mt-1.5`} />
-            </label>
+            </label>}
           </div>
+          {!linked && <>
           <label className="mt-3 block text-sm font-semibold text-ew-ink">Deskripsi
             <textarea rows={2} value={form.description} onChange={set('description')} className={`${inputCls} mt-1.5`} />
           </label>
           <label className="mt-3 block text-sm font-semibold text-ew-ink">Poin fitur (satu per baris)
             <textarea rows={4} value={form.featuresText} onChange={set('featuresText')} placeholder={'Modul Excel\nVideo rumus dari 0'} className={`${inputCls} mt-1.5`} />
           </label>
+          </>}
           <label className="mt-3 flex items-center gap-2.5 text-[15px] text-ew-ink">
             <input type="checkbox" checked={form.sellOnline} onChange={set('sellOnline')} className="h-4 w-4 accent-ew-navy" />
             Jual online (tampil di landing page dengan tombol Beli)
@@ -249,9 +283,10 @@ export function ProductsPage() {
               </div>
               <p className="mt-2 text-2xl font-extrabold text-ew-ink">{formatRupiah(p.price)}</p>
               <div className="mt-2 flex flex-wrap gap-1.5">
-                {p.sellOnline ? <Tag tone="green">Tampil di katalog</Tag> : <Tag tone="gray">Tidak dijual</Tag>}
+                {p.mayarUrl && <Tag tone="gray">{p.mayarActive ? "Mayar" : "Mayar nonaktif"}</Tag>}
+                {p.sellOnline && p.mayarActive ? <Tag tone="green">Tampil di katalog</Tag> : <Tag tone="gray">Tidak dijual</Tag>}
                 <Tag>{buyers} pemilik</Tag>
-                {p.sellOnline && <Tag tone={p.ready && canPay?'green':'red'}>{!p.ready?'Lengkapi materi':canPay?'Checkout aktif':'Pembayaran nonaktif'}</Tag>}
+                {p.sellOnline && p.mayarActive && <Tag tone={p.ready && canPay?'green':'red'}>{!p.ready?'Lengkapi materi':canPay?'Checkout aktif':'Pembayaran nonaktif'}</Tag>}
               </div>
               <p className="mt-4 text-xs font-semibold uppercase tracking-wide text-ew-muted">Akses member ({items.length})</p>
               <ul className="mt-2 space-y-1.5">

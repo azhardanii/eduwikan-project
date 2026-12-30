@@ -1,3 +1,4 @@
+import { syncCatalog } from './mayarCatalog.js';
 import { app } from './app.js';
 import { db } from './common.js';
 import { reconcile } from './payments.js';
@@ -29,8 +30,11 @@ async function sweep() {
     running = false;
   }
 }
+syncCatalog();
+const catalogTimer = setInterval(syncCatalog, 300000);
 const timer = setInterval(sweep, 120000);
 process.once('SIGTERM', () => {
   clearInterval(timer);
+  clearInterval(catalogTimer);
   server.close(() => db.$disconnect());
 });
