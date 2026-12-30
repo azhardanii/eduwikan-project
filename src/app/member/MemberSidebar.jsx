@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   Award,
+  CheckCircle2,
   ChevronDown,
   Folder,
   FolderOpen,
@@ -16,7 +17,7 @@ import {
 } from 'lucide-react';
 import { linkProps } from '../../router';
 import { BrandLogo } from '../shared';
-import { useMember } from './memberStore';
+import { lessonCount, useMember } from './memberStore';
 import { ACCESS_ICON, accessPath } from './AccessPages';
 
 function NavItem({ to, icon: Icon, label, active, close, small = false }) {
@@ -38,7 +39,68 @@ function NavItem({ to, icon: Icon, label, active, close, small = false }) {
   );
 }
 
-function Group({ product, items, owned, activeTo, close, first }) {
+/** A lesson with its sections. Each section opens the lesson at that place. */
+function LessonItem({ item, sections, active, section, close }) {
+  const { progress } = useMember();
+  const [open, setOpen] = useState(active);
+  useEffect(() => {
+    if (active) setOpen(true);
+  }, [active]);
+  const path = accessPath(item);
+  const listId = 'bagian-' + item.id;
+  return (
+    <div>
+      <div className="flex items-center">
+        <div className="min-w-0 flex-1">
+          <NavItem small to={path} label={item.title} icon={ACCESS_ICON[item.type]} active={active} close={close} />
+        </div>
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={listId}
+          aria-label={'Bagian ' + item.title}
+          onClick={() => setOpen(!open)}
+          className="grid h-11 w-9 shrink-0 place-items-center rounded-lg text-white/70 hover:bg-white/[.07] hover:text-white"
+        >
+          <ChevronDown size={15} className={`transition-transform ${open ? '' : '-rotate-90'}`} />
+        </button>
+      </div>
+      <ul id={listId} hidden={!open} className="mb-2 ml-5 border-l border-white/15 pl-1">
+        {sections.map((s, i) => {
+          const { done, total } = lessonCount([s], progress);
+          const here = active && section === i + 1;
+          const props = linkProps(path + '?bagian=' + (i + 1));
+          return (
+            <li key={s.title}>
+              <a
+                {...props}
+                onClick={(e) => {
+                  props.onClick(e);
+                  close();
+                }}
+                aria-current={here ? 'location' : undefined}
+                className={`flex min-h-11 items-center gap-2 rounded-lg px-2.5 py-2 text-[13px] leading-snug lg:min-h-9 ${here ? 'bg-white/[.12] font-bold text-white' : 'text-white/75 hover:bg-white/[.07] hover:text-white'}`}
+              >
+                <span className="min-w-0 flex-1 break-words">{s.title}</span>
+                {done === total ? (
+                  <CheckCircle2 size={15} role="img" aria-label="Selesai" className="shrink-0 text-ew-yellow" />
+                ) : (
+                  <span className="shrink-0 text-xs tabular-nums text-white/70">
+                    <span className="sr-only">Dipelajari </span>
+                    {done}/{total}
+                  </span>
+                )}
+              </a>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+function Group({ product, items, owned, activeTo, section, close, first }) {
+  const { outlines } = useMember();
   const path = '/dashboard/p/' + product.id;
   const current = activeTo === path || items.some((item) => accessPath(item) === activeTo);
   const [open, setOpen] = useState(current || first);
@@ -72,7 +134,16 @@ function Group({ product, items, owned, activeTo, close, first }) {
             active={activeTo === path}
             close={close}
           />
-          {items.map((item) => (
+          {items.map((item) => owned && outlines[item.id]?.length ? (
+            <LessonItem
+              key={item.id}
+              item={item}
+              sections={outlines[item.id]}
+              active={activeTo === accessPath(item)}
+              section={section}
+              close={close}
+            />
+          ) : (
             <NavItem
               small
               key={item.id}
@@ -89,7 +160,7 @@ function Group({ product, items, owned, activeTo, close, first }) {
   );
 }
 
-export function MemberSidebar({ activeTo, showAdminLink, onLogout, mobileOpen, onClose }) {
+export function MemberSidebar({ activeTo, section, showAdminLink, onLogout, mobileOpen, onClose }) {
   const { products, access, owned } = useMember();
   const byId = new Map(access.map((item) => [item.id, item]));
   const nav = useRef(null);
@@ -151,6 +222,7 @@ export function MemberSidebar({ activeTo, showAdminLink, onLogout, mobileOpen, o
             owned={owned.includes(p.id)}
             items={p.accessIds.map((id) => byId.get(id)).filter(Boolean)}
             activeTo={activeTo}
+            section={section}
             first={i === 0}
             close={onClose}
           />

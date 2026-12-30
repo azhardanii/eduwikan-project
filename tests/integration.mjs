@@ -85,7 +85,14 @@ const sample = {
   __typename: 'PaymentLink', link: 'sample', name: 'Modul', status: 'active',
   userId: process.env.MAYAR_USER_ID, paymentType: 'paid', amount: 22000, description: '$26',
 };
+const storage = {};
 global.fetch = async (url, opts) => {
+  const file = String(url).split('https://auth.example.com/storage/v1/')[1];
+  if (file) {
+    if (file === 'bucket/eduwikan-private') return Response.json({ id: 'eduwikan-private', public: false });
+    const page = storage[file.match(/([\w-]+)\.html$/)?.[1]];
+    return page ? new Response(page) : Response.json({ message: 'not found' }, { status: 404 });
+  }
   if (url === mayarUrl) {
     const row = JSON.stringify({ paymentLinkSSR: { getPaymentLinkByUsername: sample } });
     const stream = '26:T9,<p>Hi</p>20:' + row + '\n';
@@ -472,6 +479,7 @@ try {
   const member = admin.users.find((u) => u.role === 'member');
   assert.equal((await request('member', 'member')).questions.length, 0);
   await affiliateFlow(member);
+  await (await import('./lessons.mjs')).lessonOutlines({ db, request, users, storage, real, base });
   for (const page of ['/', '/privacy-policy']) {
     const html = await (await real(base + page)).text();
     for (const [, icon] of html.matchAll(/<link rel="(?:icon|apple-touch-icon)"[^>]*href="([^"]+)"/g))

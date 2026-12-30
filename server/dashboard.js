@@ -146,7 +146,7 @@ export async function dashboard(req, res) {
 }
 const ids = z.array(z.union([id, z.number().int()])).max(5000);
 const state = z.object({
-  progress: z.object({ watchedVideos: ids, usedFiles: ids, learnedQuestions: ids, checked: ids }),
+  progress: z.object({ watchedVideos: ids, usedFiles: ids, learnedQuestions: ids, checked: ids, lessons: ids.optional() }),
   applications: z.array(z.record(z.string().max(40), z.string().max(6000))).max(1000),
 });
 export async function save(req, res) {

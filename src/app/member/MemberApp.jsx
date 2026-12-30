@@ -78,6 +78,21 @@ export function MemberApp({ path, search, onLogout, data, setData }) {
     };
   }, [memberData]);
   const unlocked = unlockedAccess(products, owned);
+  const [outlines, setOutlines] = useState({});
+  const lessonFiles = access
+    .filter((item) => item.type === 'interactive' && unlocked.has(item.id))
+    .map((item) => item.id + '/' + item.page?.fileId)
+    .join();
+  useEffect(() => {
+    if (!lessonFiles) return;
+    let active = true;
+    api('/outlines')
+      .then((result) => active && setOutlines(result))
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [lessonFiles]);
   const refresh = async () => setData(await api('/member'));
   useEffect(() => {
     const pending = orders.filter((o) => o.status === 'pending');
@@ -124,6 +139,7 @@ export function MemberApp({ path, search, onLogout, data, setData }) {
     member,
     owned,
     unlocked,
+    outlines,
     products,
     access,
     orders,
@@ -164,6 +180,7 @@ export function MemberApp({ path, search, onLogout, data, setData }) {
       <div className="dashboard flex min-h-screen bg-ew-bg font-sans text-ew-ink">
         <MemberSidebar
           activeTo={career ? '/dashboard/career' : active}
+          section={Number(new URLSearchParams(search).get('bagian'))}
           showAdminLink={member.role === 'ADMIN'}
           onLogout={onLogout}
           mobileOpen={mobileOpen}

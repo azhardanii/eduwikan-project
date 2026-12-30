@@ -20,7 +20,7 @@ export function buildAppUrl(subPath, search = '') {
   return `${BASE_PATH}${clean}${search}`;
 }
 
-const NAV_EVENT = 'eduwikan:navigate';
+export const NAV_EVENT = 'eduwikan:navigate';
 
 /** Push a new in-app path ("/dashboard/excel", "/?v=2", "/#produk"). */
 export function navigate(to, { replace = false } = {}) {

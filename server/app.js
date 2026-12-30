@@ -1,3 +1,5 @@
+import { reader } from './reader.js';
+import { outlines } from './outlines.js';
 import { readProduct } from './mayarCatalog.js';
 import { startQuiz, finishQuiz, certificates, verify } from './quiz.js';
 import express from 'express';
@@ -36,50 +38,7 @@ app.use('/api', (_req, res, next) => {
   res.set('Cache-Control', 'private, no-store');
   next();
 });
-// Only the isolated reader may run inline scripts in uploaded lessons.
-app.get('/api/reader', (_req, res) => {
-  res.set('Content-Security-Policy', [
-    "sandbox allow-scripts allow-downloads allow-popups",
-    "frame-ancestors 'self'", "default-src 'none'", "script-src 'unsafe-inline'",
-    "style-src 'unsafe-inline' https:", "img-src data: blob: https:",
-    "font-src data: https:", "media-src data: blob: https:",
-    "frame-src https://www.youtube.com https://www.youtube-nocookie.com",
-    "form-action 'none'", "base-uri 'none'",
-  ].join('; '));
-  res.set('Referrer-Policy', 'strict-origin-when-cross-origin');
-  res.send(`<!doctype html><meta charset="utf-8"><script>
-    window.addEventListener('message', event => {
-      if (event.source !== parent || event.origin !== location.origin || typeof event.data !== 'string') return;
-      document.open();
-      // The Excel catalog normally opens YouTube inside its own sandboxed dialog.
-      // Forward video IDs and exercise descriptions to the dashboard.
-      document.addEventListener('click', click => {
-        const target = click.target.closest('button[data-v][data-y], a.yt, a.un[download][href^="latihan/"]');
-        if (!target) return;
-        const card = target.closest('article');
-        const video = target.dataset.y || card?.querySelector('button[data-y]')?.dataset.y;
-        const exercise = target.matches('a.un[download]');
-        if (!click.isTrusted) return;
-        if (exercise) {
-          if (!card || !card.querySelector('code')) return;
-        } else if (!/^[a-zA-Z0-9_-]{11}$/.test(video)) return;
-        click.preventDefault();
-        click.stopImmediatePropagation();
-        parent.postMessage(exercise ? {
-          type: 'lesson-practice',
-          name: target.download,
-          task: card.querySelector('h3')?.textContent,
-          formula: card.querySelector('code').textContent,
-        } : { type: 'lesson-short', id: video }, event.origin);
-      }, true);
-      document.addEventListener('DOMContentLoaded', () => {
-        parent.postMessage({ type: 'lesson-ready' }, event.origin);
-      }, { once: true });
-      document.write(event.data);
-      document.close();
-    });
-  </script>`);
-});
+app.get('/api/reader', reader);
 // Keep QR codes printed on existing certificates working.
 app.get(['/verifikasi/:key', '/verifikasi', '/api/certificates/:key'], verify);
 app.get('/api/health', async (req, res) => {
@@ -111,6 +70,7 @@ app.post('/api/mayar/webhook', express.json({ limit: '128kb' }), webhook);
 app.use('/api', rateLimit({ windowMs: 60000, limit: 150 }), authenticate);
 app.post('/api/admin/files', admin, express.raw({ type: ['application/pdf', 'text/html'], limit: '25mb' }), upload);
 app.get('/api/files/:key', download);
+app.get('/api/outlines', outlines);
 app.use('/api', express.json({ limit: '3mb' }));
 app.post('/api/login', async (req, res) => {
   await audit(db, req.user.id, 'login', 'Login Google');

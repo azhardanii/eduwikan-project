@@ -14,11 +14,11 @@ import {
   Lock,
   PlayCircle,
 } from 'lucide-react';
-import { linkProps } from '../../router';
+import { NAV_EVENT, linkProps } from '../../router';
 import { ACCESS_TYPES, accessMeta } from '../../data/catalog';
 import { googleCopyUrl, youtubeEmbed } from '../catalogStore';
 import { ProgressBar, Tag } from '../shared';
-import { toggleIn, useMember } from './memberStore';
+import { lessonCount, toggleIn, useMember } from './memberStore';
 import { PdfViewer } from './PdfViewer';
 import { BackLink, Card, LockedBanner, LockedPanel } from './ui';
 
@@ -63,13 +63,22 @@ export function AccessCard({ item, locked, index }) {
 /* ------------------------------------------------------------------ */
 
 export function ProductDetailPage({ productId }) {
-  const { products, access, owned, progress } = useMember();
+  const { products, access, owned, progress, outlines } = useMember();
   const product = products.find((p) => p.id === productId);
   if (!product) return <NotFound />;
   const isOwned = owned.includes(productId);
   const items = product.accessIds.map((id) => access.find((a) => a.id === id)).filter(Boolean);
   const videoIds = items.filter((a) => a.type === 'video').flatMap((a) => a.videos.map((v) => v.id));
   const watched = videoIds.filter((id) => progress.watchedVideos.includes(id)).length;
+  const lessons = lessonCount(items.flatMap((item) => outlines[item.id] || []), progress);
+  const done = watched + lessons.done;
+  const total = videoIds.length + lessons.total;
+  const summary = [
+    videoIds.length && `${watched} dari ${videoIds.length} video ditonton`,
+    lessons.total && `${lessons.done} dari ${lessons.total} topik dipelajari`,
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
   return (
     <>
@@ -81,13 +90,13 @@ export function ProductDetailPage({ productId }) {
         <p className="font-semibold text-ew-yellow">{product.emoji} {product.brand}</p>
         <h1 className="mt-1 text-3xl font-extrabold tracking-tight sm:text-[32px]">{product.title}</h1>
         <p className="mt-2 max-w-[560px] text-white/75">{product.description}</p>
-        {isOwned && videoIds.length > 0 && (
+        {isOwned && total > 0 && (
           <div className="mt-7">
             <div className="mb-2 flex justify-between text-[15px]">
-              <span className="text-white/80">{watched} dari {videoIds.length} video ditonton</span>
-              <span className="font-bold text-ew-yellow">{Math.round((watched / videoIds.length) * 100)}%</span>
+              <span className="text-white/80">{summary}</span>
+              <span className="font-bold text-ew-yellow">{Math.round((done / total) * 100)}%</span>
             </div>
-            <ProgressBar value={(watched / videoIds.length) * 100} dark />
+            <ProgressBar value={(done / total) * 100} dark />
           </div>
         )}
       </section>
@@ -243,7 +252,9 @@ function TemplateView({ item }) {
   );
 }
 
-export function InteractiveViewer({ fileId, title, source }) {
+const noOutline = [];
+
+export function InteractiveViewer({ fileId, title, source, outline = noOutline, done, onCheck }) {
   const [ready,setReady]=useState(false);
   const reader = useRef(null);
   const dialog = useRef(null);
@@ -253,6 +264,10 @@ export function InteractiveViewer({ fileId, title, source }) {
       if (!reader.current || event.source !== reader.current.contentWindow || event.origin !== 'null') return;
       const data = event.data;
       if (data?.type === 'lesson-ready') {setReady(true);return;}
+      if (data?.type === 'lesson-check') {
+        if (typeof data.key === 'string' && typeof data.done === 'boolean') checked.current?.(data.key, data.done);
+        return;
+      }
       if (data?.type === 'lesson-practice') {
         if (!navigator.userActivation.isActive ||
             typeof data.name !== 'string' || !/^(?:00[1-9]|0[1-9][0-9]|100) Latihan Rumus [A-Z0-9]{1,32}\.xlsx$/.test(data.name) ||
@@ -278,6 +293,28 @@ export function InteractiveViewer({ fileId, title, source }) {
     window.addEventListener('message', lessonAction);
     return () => window.removeEventListener('message', lessonAction);
   }, []);
+  const checked = useRef(onCheck);
+  checked.current = onCheck;
+  useEffect(() => {
+    if (!ready || !outline.length) return;
+    const items = outline.flatMap((s) => s.items.map((item) => ({ ...item, section: s.title })));
+    reader.current.contentWindow.postMessage({ type: 'lesson-outline', items, done: done || [] }, '*');
+  }, [ready, outline, done]);
+  useEffect(() => {
+    if (!ready || !outline.length) return;
+    const go = (event) => {
+      const section = outline[Number(new URLSearchParams(window.location.search).get('bagian')) - 1];
+      if (section) reader.current?.contentWindow.postMessage({ type: 'lesson-go', section: section.title, instant: !event }, '*');
+    };
+    go();
+    // Clicking the same section again must scroll back to it, although the URL stays the same.
+    window.addEventListener(NAV_EVENT, go);
+    window.addEventListener('popstate', go);
+    return () => {
+      window.removeEventListener(NAV_EVENT, go);
+      window.removeEventListener('popstate', go);
+    };
+  }, [ready, outline]);
   const [html, setHtml] = useState(source ?? null);
   useEffect(() => {
     if (source != null) return;
@@ -330,14 +367,31 @@ export function InteractiveViewer({ fileId, title, source }) {
 }
 
 export function AccessViewerPage({ accessId }) {
-  const { products, access, unlocked, owned } = useMember();
+  const { products, access, unlocked, owned, outlines, progress, setProgress } = useMember();
   const item = access.find((a) => a.id === accessId);
   if (!item || item.type === 'career') return <NotFound />;
   const parents = products.filter(p => p.accessIds.includes(item.id));
   const parent = parents.find(p => owned.includes(p.id)) || parents[0];
   const allowed = unlocked.has(item.id);
   if (allowed && item.type === 'interactive') {
-    return <InteractiveViewer key={item.page.fileId} fileId={item.page.fileId} title={item.title} />;
+    const outline = outlines[item.id];
+    const check = (key, done) => {
+      if (!outline?.some((s) => s.items.some((topic) => topic.key === key))) return;
+      setProgress((p) => {
+        const rest = (p.lessons || []).filter((k) => k !== key);
+        return { ...p, lessons: done ? [...rest, key] : rest };
+      });
+    };
+    return (
+      <InteractiveViewer
+        key={item.page.fileId}
+        fileId={item.page.fileId}
+        title={item.title}
+        outline={outline}
+        done={progress.lessons}
+        onCheck={check}
+      />
+    );
   }
   const Icon = ACCESS_ICON[item.type];
 

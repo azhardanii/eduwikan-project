@@ -2,6 +2,7 @@ import jsQR from 'jsqr';
 import { readFileSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import assert from 'node:assert/strict';
+import { lessonScreens } from './lessons.mjs';
 async function affiliateScreens(page, base, users, capture) {
   const signIn = (role) =>
     page.evaluate(
@@ -379,6 +380,7 @@ export default async function (base, users) {
     await page.unroute('**/api/member');
     console.log('YouTube Referer OK');
     await affiliateScreens(page, base, users, capture);
+    await lessonScreens(page, base, users, capture);
     await page.evaluate(() => localStorage.clear());
     for (let [key, paths] of Object.entries({
       public: ['/', '/login', '/privacy-policy', '/terms-of-service'],
