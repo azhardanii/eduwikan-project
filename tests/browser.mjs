@@ -2,6 +2,161 @@ import jsQR from 'jsqr';
 import { readFileSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import assert from 'node:assert/strict';
+async function affiliateScreens(page, base, users, capture) {
+  const signIn = (role) =>
+    page.evaluate(
+      ({ role, id }) =>
+        localStorage.setItem(
+          'sb-auth-auth-token',
+          JSON.stringify({
+            access_token: role,
+            expires_at: Date.now() / 1000 + 3600,
+            refresh_token: 'fixture',
+            user: { id },
+          }),
+        ),
+      { role, id: users[role] },
+    );
+  const noOverflow = async (name) => {
+    const extra = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    assert.ok(extra <= 0, name + ' overflows by ' + extra);
+  };
+  const shots = async (name) => {
+    for (const width of [390, 768, 1366]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.waitForTimeout(150);
+      await noOverflow(name + width);
+      await capture(name + '-' + width);
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+  };
+  const state = await (await page.request.get(base + '/api/member', { headers: { Authorization: 'Bearer member' } })).json();
+  let affiliate = null;
+  const offered = state.products.slice(0, 3).map((p) => p.id);
+  let sent;
+  await page.route('**/api/affiliate', async (route) => {
+    sent = route.request().postDataJSON();
+    if (sent.code === 'DIPAKAI')
+      return route.fulfill({ status: 409, json: { error: 'Kode DIPAKAI sudah dipakai. Pilih kode lain.' } });
+    affiliate = { ...sent, status: 'PENDING', products: [], missing: offered };
+    return route.fulfill({ json: { ok: true } });
+  });
+  const product = { ...state.products.find((p) => p.id === 'excel') || state.products[0], ready: true };
+  const partner = { id: 'aaaaaaaa-0000-4000-8000-000000000001', amount: 99000, method: 'partner',
+    label: 'Halaman pembayaran Mayar', action: 'https://store.myr.id/pl/sample?ma=dewi1',
+    expiresAt: new Date(Date.now() + 8e7).toISOString(), code: null, awaitingCode: false };
+  let order = null;
+  await page.route('**/api/member', (route) =>
+    route.fulfill({ json: { ...state, affiliate, referrals: 3, canPay: true, owned: [],
+      products: [product, ...state.products.filter((p) => p.id !== product.id)],
+      orders: order ? [{ ...order, productId: product.id, status: 'pending', checkout: order }] : [] } }));
+
+  await page.goto(base + '/?reff=dewi1');
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('referral')));
+  assert.equal(saved.code, 'DEWI1');
+  assert.ok(Math.abs(saved.until - Date.now() - 2592e6) < 60000);
+  await page.goto(base + '/?reff=x');
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('referral')).code), 'DEWI1');
+
+  await page.goto(base + '/dashboard/affiliate');
+  const invite = page.getByRole('link', { name: 'Daftar di Mayar' });
+  assert.match(await invite.getAttribute('href'), /^https:\/\/web\.mayar\.id\/sign-in\/referral\//);
+  await shots('affiliate-apply');
+  await page.getByLabel('Kode referral').fill('dipakai');
+  await page.getByLabel('Nomor WhatsApp').fill('08123456789');
+  await page.getByRole('button', { name: 'Kirim pengajuan' }).click();
+  await page.getByRole('alert').getByText('sudah dipakai').waitFor();
+  await page.getByLabel('Kode referral').fill('dewi-01');
+  await page.getByRole('button', { name: 'Kirim pengajuan' }).click();
+  await page.getByText('Pengajuan sedang ditinjau').waitFor();
+  assert.equal(sent.code, 'DEWI01');
+  await shots('affiliate-pending');
+  await page.route('**/api/affiliate/links', (route) => {
+    if (!route.request().postDataJSON().links.includes('?ma='))
+      return route.fulfill({ status: 400, json: { error: 'Link Excel tidak memuat ?ma=.' } });
+    affiliate = { ...affiliate, products: offered, missing: [] };
+    return route.fulfill({ json: { ok: true } });
+  });
+  await page.getByLabel('Link affiliate Mayar').fill('https://store.myr.id/pl/a');
+  await page.getByRole('button', { name: 'Simpan link' }).click();
+  await page.getByRole('alert').getByText('tidak memuat').waitFor();
+  await page.getByLabel('Link affiliate Mayar').fill('https://store.myr.id/pl/a?ma=b');
+  await page.getByRole('button', { name: 'Simpan link' }).click();
+  await page.getByText('Semua link sudah lengkap.').waitFor();
+  assert.equal(await page.getByLabel('Link affiliate Mayar').isVisible(), false);
+  await page.getByText('Ganti link').click();
+  await page.getByLabel('Link affiliate Mayar').waitFor();
+  affiliate = { ...affiliate, status: 'APPROVED', products: offered.slice(0, 2), missing: offered.slice(2) };
+  await page.reload();
+  await page.getByText(base + '/?reff=DEWI01').waitFor();
+  await shots('affiliate-approved');
+  affiliate = null;
+
+  let query;
+  await page.route('**/api/payment-methods?*', (route) => {
+    query = new URL(route.request().url()).searchParams;
+    return route.fulfill({ json: [{ id: 'partner', label: partner.label, amount: 99000 }] });
+  });
+  await page.route('**/api/checkout', (route) => {
+    assert.equal(route.request().postDataJSON().referral, 'DEWI1');
+    order = partner;
+    return route.fulfill({ json: partner });
+  });
+  await page.route('**/api/orders/*/check', (route) => route.fulfill({ json: { ok: true } }));
+  await page.goto(base + '/dashboard?buy=' + product.id);
+  const pay = page.getByRole('button', { name: 'Lanjut ke pembayaran' });
+  await pay.waitFor();
+  assert.equal(query.get('ref'), 'DEWI1');
+  await shots('partner-confirm');
+  await pay.click();
+  const open = page.getByRole('link', { name: 'Buka halaman pembayaran' });
+  assert.equal(await open.getAttribute('href'), partner.action);
+  await shots('partner-pay');
+  for (const path of ['member', 'affiliate', 'affiliate/links', 'checkout', 'payment-methods?*', 'orders/*/check'])
+    await page.unroute('**/api/' + path);
+
+  await signIn('admin');
+  const admin = await (await page.request.get(base + '/api/admin', { headers: { Authorization: 'Bearer admin' } })).json();
+  const entry = admin.affiliates[0];
+  const complete = Object.fromEntries(admin.products.map((p) => [p.id, p.mayarUrl + '?ma=x']));
+  admin.affiliates = [
+    { ...entry, status: 'PENDING', links: complete },
+    { ...entry, userId: 'b', status: 'PENDING', links: {} },
+    { ...entry, userId: 'c', status: 'APPROVED', links: complete },
+  ];
+  admin.purchases = [{ id: 'c', productId: admin.products[0].id, email: 'pembeli.dengan.email.panjang@example.com',
+    name: 'Pembeli', amount: 99000, createdAt: new Date().toISOString() }];
+  let put;
+  await page.route('**/api/admin', (route) => route.fulfill({ json: admin }));
+  await page.route(/api\/admin\/(affiliates|purchases)\//, (route) => {
+    put = route.request().postDataJSON();
+    return route.fulfill({ json: { ok: true } });
+  });
+  await page.goto(base + '/admin/affiliates');
+  await page.getByText('Menunggu link dari affiliate').waitFor();
+  await shots('admin-affiliates');
+  const approve = page.getByRole('button', { name: 'Setujui' });
+  assert.equal(await approve.nth(1).isDisabled(), true);
+  await approve.first().click();
+  await page.getByText('Perubahan tersimpan').waitFor();
+  assert.deepEqual(put, { status: 'APPROVED' });
+  await page.getByRole('button', { name: 'Tolak' }).first().click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Tolak' }).click();
+  await page.getByRole('dialog').waitFor({ state: 'detached' });
+  assert.deepEqual(put, { status: 'REJECTED' });
+  await page.goto(base + '/admin/orders');
+  await page.getByText('Pembelian belum diklaim').waitFor();
+  await shots('admin-unclaimed');
+  const account = admin.users.find((u) => u.active);
+  await page.getByLabel(/^Akun untuk pembelian/).selectOption(account.id);
+  page.once('dialog', (d) => d.accept());
+  await page.getByRole('button', { name: 'Buka akses' }).click();
+  await page.getByText('Perubahan tersimpan').waitFor();
+  assert.deepEqual(put, { userId: account.id });
+  await page.unroute('**/api/admin');
+  await page.unroute(/api\/admin\/(affiliates|purchases)\//);
+  console.log('Affiliate screens OK');
+}
 export default async function (base, users) {
   const browser = await chromium.launch({ channel: 'chrome', headless: true });
   try {
@@ -210,6 +365,7 @@ export default async function (base, users) {
     }
     await page.unroute('**/api/member');
     console.log('YouTube Referer OK');
+    await affiliateScreens(page, base, users, capture);
     await page.evaluate(() => localStorage.clear());
     for (let [key, paths] of Object.entries({
       public: ['/', '/login', '/privacy-policy', '/terms-of-service'],

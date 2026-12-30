@@ -4,6 +4,7 @@ import {
   Check,
   CheckCircle2,
   Copy,
+  ExternalLink,
   Store,
   Landmark,
   LockKeyhole,
@@ -14,6 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
+import { currentReferral } from '../../referral';
 import { api } from '../session';
 import { formatRupiah } from '../../data/appData';
 import { useMember } from './memberStore';
@@ -53,11 +55,12 @@ function Channel({ method, selected, select }) {
   );
 }
 
-function Payment({ order, busy, check, cancel }) {
+function Payment({ order, email, busy, check, cancel }) {
   const [copied, setCopied] = useState('');
   const [expired, setExpired] = useState(Date.parse(order.expiresAt) <= Date.now());
   const outlet = order.method?.startsWith('retail/');
   const qr = order.method === 'qris';
+  const partner = order.method === 'partner';
   useEffect(() => {
     const timer = setTimeout(() => setExpired(true), Math.max(0, Date.parse(order.expiresAt) - Date.now()));
     return () => clearTimeout(timer);
@@ -82,15 +85,42 @@ function Payment({ order, busy, check, cancel }) {
             <strong>{order.label}</strong>
             <span className="text-xs text-ew-muted">
               Bayar sebelum{' '}
-              {new Date(order.expiresAt).toLocaleTimeString('id-ID', {
+              {new Date(order.expiresAt).toLocaleString('id-ID', {
                 timeZone: 'Asia/Jakarta',
+                ...(partner && { day: 'numeric', month: 'short' }),
                 hour: '2-digit',
                 minute: '2-digit',
               })}{' '}
               WIB
             </span>
           </div>
-          {qr && order.code ? (
+          {partner ? (
+            <div className="space-y-3 text-left text-sm leading-relaxed">
+              <a
+                href={order.action}
+                rel="noopener noreferrer"
+                target="_blank"
+                className="flex items-center justify-center gap-2 rounded-xl bg-ew-navy p-3.5 text-base font-bold text-white"
+              >
+                Buka halaman pembayaran <ExternalLink size={17} aria-hidden="true" />
+              </a>
+              <p>
+                Pakai email <strong className="break-all">{email}</strong> saat membayar. Setelah lunas, kembali ke sini
+                dan materi akan terbuka.
+              </p>
+              <p className="text-ew-muted">
+                Terlanjur memakai email lain? Hubungi admin dan sertakan bukti pembayaran.
+              </p>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={cancel}
+                className="min-h-11 font-semibold underline underline-offset-4"
+              >
+                Batalkan pesanan yang belum dibayar
+              </button>
+            </div>
+          ) : qr && order.code ? (
             <>
               <QRCodeSVG
                 className="mx-auto max-w-full"
@@ -204,6 +234,8 @@ export function BillingModal({ product, onClose }) {
   const order = pending?.checkout ?? (created && !orders.some((o) => o.id === created.id) ? created : null);
   const paid = owned.includes(product.id);
   const choose = !paid && !order && canPay && product.ready;
+  const partner = choose && methods?.find((m) => m.id === 'partner');
+  const price = order?.amount ?? partner?.amount ?? product.price;
   useEffect(() => {
     const el = dialog.current;
     const overflow = document.body.style.overflow;
@@ -219,7 +251,8 @@ export function BillingModal({ product, onClose }) {
     setMethods(null);
     select('');
     let active = true;
-    api('/payment-methods')
+    const query = new URLSearchParams({ product: product.id, ref: currentReferral() || '' });
+    api('/payment-methods?' + query)
       .then((list) => {
         if (active) {
           setMethods(list);
@@ -232,7 +265,7 @@ export function BillingModal({ product, onClose }) {
     return () => {
       active = false;
     };
-  }, [choose]);
+  }, [choose, product.id]);
   async function pay(e) {
     e.preventDefault();
     if (busy || !choose || !method) return;
@@ -244,7 +277,7 @@ export function BillingModal({ product, onClose }) {
         productId: product.id,
         expectedPrice: product.price,
         paymentMethod: method,
-        referral: sessionStorage.getItem('ref'),
+        referral: currentReferral(),
       });
       setCreated(result);
       dialog.current?.querySelector('section')?.scrollTo(0, 0);
@@ -318,7 +351,7 @@ export function BillingModal({ product, onClose }) {
               <h3 className="font-bold">{product.title}</h3>
               <p className="mt-1 text-xs text-ew-muted">{product.accessIds.length} materi · Sekali bayar</p>
             </div>
-            <strong className="text-lg tracking-tight">{formatRupiah(order?.amount ?? product.price)}</strong>
+            <strong className="text-lg tracking-tight">{formatRupiah(price)}</strong>
           </div>
           {paid ? (
             <div className="space-y-4 text-center">
@@ -336,7 +369,15 @@ export function BillingModal({ product, onClose }) {
               </button>
             </div>
           ) : order ? (
-            <Payment key={order.id} order={order} busy={busy} check={check} cancel={cancel} />
+            <Payment key={order.id} order={order} email={member.email} busy={busy} check={check} cancel={cancel} />
+          ) : partner ? (
+            <div className="space-y-3 text-[15px] leading-relaxed">
+              <p>Pembayaran produk ini diselesaikan di halaman Mayar, penyedia pembayaran Eduwikan.</p>
+              <p className="rounded-xl bg-ew-bg p-4">
+                Isi email <strong className="break-all">{member.email}</strong> di halaman itu supaya materi terbuka
+                otomatis di akun ini.
+              </p>
+            </div>
           ) : choose ? (
             <>
               <label className="block text-sm font-bold">
@@ -394,7 +435,7 @@ export function BillingModal({ product, onClose }) {
               disabled={busy || !method}
             >
               <LockKeyhole size={17} />
-              {busy ? <Loading>Menyiapkan tagihan…</Loading> : 'Bayar ' + formatRupiah(product.price)}
+              {busy ? <Loading>Menyiapkan tagihan…</Loading> : partner ? 'Lanjut ke pembayaran' : 'Bayar ' + formatRupiah(price)}
             </button>
           </footer>
         )}

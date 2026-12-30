@@ -93,3 +93,13 @@ export const ACTIVITY_TYPES = [
   { id: 'data', label: 'Perubahan data' },
   { id: 'admin', label: 'Aksi admin' },
 ];
+
+export const MAYAR_AFFILIATE_INVITE_URL = 'https://web.mayar.id/sign-in/referral/UYJ3Jne';
+export const MAYAR_DASHBOARD_URL = 'https://web.mayar.id';
+
+/** "Budi Sentosa Jaya" -> "BUDISJ" */
+export function generateReferralCode(fullName) {
+  const words = (fullName || '').toUpperCase().replace(/[^A-Z\s]/g, '').split(/\s+/).filter(Boolean);
+  if (words.length < 2) return (words[0] || '').slice(0, 8);
+  return (words[0].slice(0, 5) + words.slice(1).map((w) => w[0]).join('')).slice(0, 10);
+}

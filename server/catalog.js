@@ -1,4 +1,5 @@
 import { readProduct, syncedFields } from './mayarCatalog.js';
+import { assignPurchase, review } from './affiliates.js';
 import { quizSchema } from './quiz.js';
 import { z } from 'zod';
 import { db, id, title, check, admins, audit } from './common.js';
@@ -142,10 +143,12 @@ export async function change(req, res) {
           data: { revokedAt: new Date() },
         });
       } else if (kind === 'affiliates' && !deleting) {
-        await tx.affiliate.update({
-          where: { userId: key },
-          data: { status: z.enum(['APPROVED', 'REJECTED']).parse(body.status) },
+        await review(tx, key, body);
+      } else if (kind === 'purchases' && !deleting) {
+        const target = await tx.profile.findFirstOrThrow({
+          where: { id: z.uuid().parse(body.userId), active: true },
         });
+        check(await assignPurchase(tx, key, target.id), 409, 'Pembelian ini sudah diklaim. Muat ulang halaman.');
       } else check(false, 404);
       await audit(tx, req.user.id, 'admin', (deleting ? 'Menghapus ' : 'Memperbarui ') + kind + ' ' + key);
     },

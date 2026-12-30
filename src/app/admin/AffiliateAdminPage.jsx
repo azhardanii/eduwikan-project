@@ -1,40 +1,175 @@
+import { useState } from 'react';
+import { formatRupiah } from '../../data/appData';
+import { Tag } from '../shared';
 import { useAdmin } from './adminStore';
-import { Title } from './AdminPages';
+import { ConfirmModal, Panel, Title, inputCls } from './AdminPages';
+
+const STATUS = {
+  PENDING: ['Menunggu persetujuan', 'yellow'],
+  APPROVED: ['Aktif', 'green'],
+  REJECTED: ['Tidak aktif', 'gray'],
+};
+const ORDER = ['PENDING', 'APPROVED', 'REJECTED'];
+
 export function AffiliateAdminPage() {
-  const { affiliates, mutate } = useAdmin();
+  const { affiliates, products, mutate } = useAdmin();
+  const [stopping, setStopping] = useState(null);
+  const linked = products.filter((p) => p.mayarUrl && p.sellOnline && p.mayarActive);
+  const rows = [...affiliates].sort((a, b) => ORDER.indexOf(a.status) - ORDER.indexOf(b.status));
+  const waiting = rows.filter((a) => a.status === 'PENDING').length;
   return (
     <>
-      <Title title="Affiliate" subtitle="Kelola pengajuan dan cek pembelian dari kode referral." />
-      {!affiliates.length && <p>Belum ada pengajuan.</p>}
-      {affiliates.map((a) => (
-        <div
-          key={a.userId}
-          className="mb-4 flex flex-wrap items-center justify-between gap-4 rounded-xl bg-white p-5"
-        >
-          <div>
-            <strong>
-              {a.user.name} · {a.code}
-            </strong>
-            <p>
-              {a.user.email} · {a.whatsapp}
-            </p>
-            <p>
-              {a.status} · {a._count.orders} pesanan lunas
-            </p>
-          </div>
-          <button
-            className="rounded-xl bg-ew-yellow px-4 py-2"
-            onClick={() =>
-              mutate('affiliates', a.userId, { status: a.status === 'APPROVED' ? 'REJECTED' : 'APPROVED' })
-            }
-          >
-            {a.status === 'APPROVED' ? 'Nonaktifkan' : 'Setujui'}
-          </button>
-          {a.status === 'PENDING' && (
-            <button onClick={() => mutate('affiliates', a.userId, { status: 'REJECTED' })}>Tolak</button>
-          )}
-        </div>
-      ))}
+      <Title
+        title="Affiliate"
+        subtitle={
+          waiting
+            ? waiting + ' pengajuan menunggu. Pastikan akunnya sudah diterima di Mayar sebelum menyetujui.'
+            : 'Tidak ada pengajuan yang menunggu.'
+        }
+      />
+      <Panel className="px-5 sm:px-6">
+        {!rows.length && (
+          <p className="py-10 text-center text-ew-muted">
+            Belum ada pengajuan. Member mengajukan lewat menu Affiliate di dashboard mereka.
+          </p>
+        )}
+        <ul className="divide-y divide-ew-line">
+          {rows.map((a) => {
+            const [label, tone] = STATUS[a.status];
+            const missing = linked.filter((p) => !a.links[p.id]?.startsWith(p.mayarUrl + '?ma='));
+            return (
+              <li
+                key={a.userId}
+                className="flex flex-col gap-4 py-5 lg:flex-row lg:items-center lg:justify-between"
+              >
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <strong className="break-words text-ew-ink">{a.name || a.user.name}</strong>
+                    <Tag tone={tone}>{label}</Tag>
+                    {a.status !== 'REJECTED' && !missing.length && <Tag tone="green">Link lengkap</Tag>}
+                  </div>
+                  <p className="mt-1 break-words text-sm text-ew-muted">
+                    Mayar: {a.email || 'belum diisi'} · Akun: {a.user.email} · WhatsApp: {a.whatsapp}
+                  </p>
+                  <p className="mt-1 text-sm text-ew-ink">
+                    Kode <strong>{a.code}</strong> · {a._count.orders} pembelian lunas
+                  </p>
+                  {a.status !== 'REJECTED' && missing.length > 0 && (
+                    <p className="mt-1 text-sm font-semibold text-rose-700">
+                      Menunggu link dari affiliate: {missing.map((p) => p.title).join(', ')}
+                    </p>
+                  )}
+                </div>
+                <div className="flex shrink-0 flex-wrap gap-2">
+                  {a.status !== 'REJECTED' && (
+                    <button
+                      type="button"
+                      onClick={() => setStopping(a)}
+                      className="min-h-11 rounded-xl border border-ew-line px-4 py-2 font-semibold hover:bg-ew-bg"
+                    >
+                      {a.status === 'PENDING' ? 'Tolak' : 'Nonaktifkan'}
+                    </button>
+                  )}
+                  {a.status !== 'APPROVED' && (
+                    <button
+                      type="button"
+                      disabled={missing.length > 0 || !linked.length}
+                      onClick={() => mutate('affiliates', a.userId, { status: 'APPROVED' })}
+                      className="min-h-11 rounded-xl bg-ew-yellow px-4 py-2 font-bold hover:bg-ew-yellow-hover disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      {a.status === 'PENDING' ? 'Setujui' : 'Aktifkan lagi'}
+                    </button>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      </Panel>
+      {stopping && (
+        <ConfirmModal
+          label={stopping.status === 'PENDING' ? 'Tolak' : 'Nonaktifkan'}
+          text={
+            'Kode ' +
+            stopping.code +
+            ' berhenti mencatat rujukan baru di Eduwikan. Cabut juga aksesnya di Mayar supaya link Mayar miliknya tidak menghasilkan komisi.'
+          }
+          onCancel={() => setStopping(null)}
+          onConfirm={async () => {
+            if (await mutate('affiliates', stopping.userId, { status: 'REJECTED' })) setStopping(null);
+          }}
+        />
+      )}
     </>
+  );
+}
+
+function ClaimRow({ purchase, product, users }) {
+  const { mutate } = useAdmin();
+  const [userId, setUserId] = useState('');
+  const buyer = users.find((u) => u.id === userId);
+  function submit(e) {
+    e.preventDefault();
+    const question = 'Buka ' + product?.title + ' untuk ' + buyer.name + ' (' + buyer.email + ')?';
+    if (window.confirm(question)) mutate('purchases', purchase.id, { userId });
+  }
+  return (
+    <li className="flex flex-col gap-3 py-4 lg:flex-row lg:items-center lg:justify-between">
+      <div className="min-w-0 text-sm">
+        <p className="break-words font-semibold text-ew-ink">
+          {purchase.name} · {purchase.email}
+        </p>
+        <p className="mt-1 text-ew-muted">
+          {product?.title} · {formatRupiah(purchase.amount)} ·{' '}
+          {new Date(purchase.createdAt).toLocaleDateString('id-ID', { dateStyle: 'medium' })}
+        </p>
+      </div>
+      <form onSubmit={submit} className="flex min-w-0 flex-col gap-2 sm:flex-row">
+        <select
+          required
+          aria-label={'Akun untuk pembelian ' + purchase.email}
+          value={userId}
+          onChange={(e) => setUserId(e.target.value)}
+          className={`${inputCls} min-w-0 sm:w-72`}
+        >
+          <option value="">Pilih akun pembeli</option>
+          {users
+            .filter((u) => u.active)
+            .map((u) => (
+              <option key={u.id} value={u.id}>
+                {u.name} ({u.email})
+              </option>
+            ))}
+        </select>
+        <button className="min-h-11 shrink-0 rounded-xl bg-ew-navy px-4 py-2 font-semibold text-white">
+          Buka akses
+        </button>
+      </form>
+    </li>
+  );
+}
+
+/** Paid on Mayar with an email that has no Eduwikan account yet. */
+export function UnclaimedPurchases() {
+  const { purchases, products, users } = useAdmin();
+  if (!purchases.length) return null;
+  return (
+    <Panel className="mb-5 px-5 pt-5 sm:px-6">
+      <h2 className="text-lg font-bold text-ew-ink">Pembelian belum diklaim</h2>
+      <p className="mt-1 text-sm text-ew-muted">
+        Email pembayarannya belum cocok dengan akun Eduwikan. Akses terbuka sendiri jika pembeli masuk dengan
+        email itu. Jika pembeli memakai email lain, pilih akunnya di sini.
+      </p>
+      <ul className="mt-2 divide-y divide-ew-line">
+        {purchases.map((p) => (
+          <ClaimRow
+            key={p.id}
+            purchase={p}
+            product={products.find((x) => x.id === p.productId)}
+            users={users}
+          />
+        ))}
+      </ul>
+    </Panel>
   );
 }

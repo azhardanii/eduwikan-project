@@ -543,7 +543,7 @@ function FeaturesSection() {
                 <h3 className="mt-7 text-2xl font-extrabold text-ew-ink">Affiliate</h3>
                 <p className="mt-2 text-ew-muted">
                   Bagiin link khusus kamu. Tiap ada yang beli lewat link itu, kamu dapet komisi.
-                  Link referral dan saldo komisi bisa dipantau dari aplikasi.
+                  Link referral ada di dashboard, saldo komisi ada di akun Mayar kamu.
                 </p>
               </article>
             </div>

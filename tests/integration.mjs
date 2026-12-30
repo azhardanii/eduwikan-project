@@ -70,7 +70,9 @@ assert.equal(
   null,
 );
 const real = global.fetch;
-const users = { admin: randomUUID(), member: randomUUID(), invalid: randomUUID() };
+const users = { admin: randomUUID(), member: randomUUID(), late: randomUUID(), invalid: randomUUID() };
+const transactions = {};
+let transactionLists = 0;
 let paid = false,
   amount = 42000;
 const paymentId = randomUUID();
@@ -127,6 +129,13 @@ global.fetch = async (url, opts) => {
         ],
       },
     });
+  if (url === provider + '/hl/v2/transactions?limit=50') {
+    transactionLists++;
+    const rows = Object.values(transactions).map((t) => ({ ...t, id: randomUUID(), paymentLinkTransactionId: t.id }));
+    return Response.json({ statusCode: 200, data: rows });
+  }
+  if (url.startsWith(provider + '/hl/v2/transactions/'))
+    return Response.json({ statusCode: 200, data: transactions[url.split('/').at(-1)] });
   if (url === provider + '/hl/v2/payments/create') {
     assert.equal(opts.method, 'POST');
     const input = JSON.parse(opts.body);
@@ -193,12 +202,154 @@ const base = 'http://127.0.0.1:' + server.address().port;
 async function request(path, role, status = 200, method = 'GET', body) {
   const response = await real(base + '/api/' + path, {
     method,
-    headers: { ...(role && { Authorization: 'Bearer ' + role }), 'Content-Type': 'application/json' },
+    headers: {
+      ...(role && { Authorization: 'Bearer ' + role }),
+      'Content-Type': 'application/json',
+      // Keeps these calls out of the browser suite's per-IP rate limit.
+      'X-Forwarded-For': '192.0.2.1',
+    },
     body: JSON.stringify(body),
   });
   const data = await response.json();
   assert.equal(response.status, status, path + ' ' + response.status + ' ' + data.error);
   return data;
+}
+async function affiliateFlow(member) {
+  const reviewPath = 'admin/affiliates/' + member.id;
+  const form = { name: 'Dewi', email: 'dewi.mayar@example.com', whatsapp: '08123456789', code: 'abcde' };
+  await request('affiliate', 'member', 400, 'POST', { ...form, email: 'bukan-email' });
+  await request('affiliate', 'member', 409, 'POST', { ...form, code: 'PROMO' });
+  await request('affiliate', 'member', 200, 'POST', form);
+  await request('affiliate', 'member', 409, 'POST', form);
+  await request('affiliate', 'late', 409, 'POST', form);
+
+  Object.assign(sample, { status: 'active', name: 'Modul', amount: 22000 });
+  const partner = { mayarUrl, accessIds: ['career-tools'] };
+  await request('admin/products/sample', 'admin', 200, 'PUT', partner);
+  const linked = await db.product.findMany({ where: { mayarUrl: { not: '' }, sellOnline: true } });
+  const pasted = (code) => linked.map((p, i) => i + 1 + '. ' + p.mayarUrl + '?ma=' + code + '&utm_source=x').join('\n');
+  const approve = { status: 'APPROVED' };
+  const setLinks = (role, status, links) => request('affiliate/links', role, status, 'PUT', { links });
+  await request(reviewPath, 'member', 403, 'PUT', approve);
+  await request(reviewPath, 'admin', 409, 'PUT', approve);
+  await setLinks('admin', 409, pasted('dewi1'));
+  await setLinks('member', 400, 'halo');
+  await setLinks('member', 400, mayarUrl + '?aff=1');
+  await setLinks('member', 400, 'https://store.myr.id/pl/lain?ma=dewi1');
+  await setLinks('member', 200, 'Modul: ' + mayarUrl.replace('https://', '') + '?ma=lama, https://store.myr.id/pl/lain?ma=x');
+  const partial = (await request('member', 'member')).affiliate;
+  assert.deepEqual(partial.products, ['sample']);
+  assert.equal(partial.missing.length, linked.length - 1);
+  if (linked.length > 1) await request(reviewPath, 'admin', 409, 'PUT', approve);
+  await setLinks('member', 200, pasted('dewi1'));
+  const methods = 'payment-methods?product=sample&ref=';
+  const isPartner = async (code, role) => (await request(methods + code, role))[0].id === 'partner';
+  assert.equal(await isPartner('ABCDE', 'admin'), false, 'pending affiliates must not receive buyers');
+  await request(reviewPath, 'admin', 200, 'PUT', approve);
+  const own = (await request('member', 'member')).affiliate;
+  assert.equal(own.code, 'ABCDE', 'the applied code is used');
+  assert.equal(own.links, undefined);
+  assert.ok(own.products.includes('sample'));
+  assert.deepEqual(own.missing, []);
+
+  assert.equal(await isPartner('ABCDE', 'admin'), true);
+  assert.equal(await isPartner('ABCDE', 'member'), false, 'self referral');
+  assert.equal(await isPartner('TIDAKADA', 'admin'), false);
+  const late = { ...form, code: 'LATE1', email: 'admin@example.com' };
+  await request('affiliate', 'late', 409, 'POST', { ...late, links: pasted('dewi1') });
+  await request('affiliate', 'late', 200, 'POST', { ...late, links: pasted('late1') });
+  await request('admin/affiliates/' + users.late, 'admin', 200, 'PUT', approve);
+  assert.equal(await isPartner('LATE1', 'admin'), false, 'Mayar email equals the buyer email');
+
+  const buy = { productId: 'sample', expectedPrice: 22000, referral: 'ABCDE', paymentMethod: 'partner' };
+  await request('checkout', 'late', 400, 'POST', { ...buy, referral: 'LATE1', mobile: '08123456789' });
+  const created = await request('checkout', 'admin', 200, 'POST', buy);
+  assert.equal(created.action, mayarUrl + '?ma=dewi1');
+  assert.equal(created.amount, 22000);
+  assert.equal(created.awaitingCode, false);
+  assert.equal(createCalls, 0);
+  assert.deepEqual(await request('checkout', 'admin', 200, 'POST', buy), created);
+
+  const pay = (email, patch) => {
+    const key = randomUUID();
+    transactions[key] = {
+      id: key, status: 'paid', amount: 22000, createdAt: Date.now(),
+      paymentLink: { link: 'sample' }, user: { id: process.env.MAYAR_USER_ID },
+      customer: { email, name: 'Pembeli' }, ...patch,
+    };
+    return key;
+  };
+  const notify = (key, status = 200) =>
+    request('mayar/webhook?token=' + process.env.MAYAR_WEBHOOK_TOKEN, null, status, 'POST', {
+      event: 'payment.received',
+      data: { id: key, transactionId: key, merchantId: process.env.MAYAR_USER_ID },
+    });
+  await notify(pay('admin@example.com', { status: 'created' }));
+  await notify(pay('admin@example.com', { user: { id: randomUUID() } }), 409);
+  await notify(pay('admin@example.com', { paymentLink: { link: 'produk-lain' } }));
+  assert.equal(await db.enrollment.count(), 0);
+  assert.equal(await db.purchase.count(), 0);
+  for (const key of Object.keys(transactions)) delete transactions[key];
+
+  const bought = pay('Admin@Example.com');
+  await Promise.all([notify(bought), notify(bought), notify(bought)]);
+  const order = await db.order.findFirstOrThrow({ include: { items: true } });
+  assert.equal(await db.order.count(), 1);
+  assert.equal(order.id, created.id);
+  assert.equal(order.status, 'PAID');
+  assert.equal(order.affiliateId, member.id);
+  assert.equal(order.transactionId, bought);
+  assert.equal((await request('member', 'member')).referrals, 1);
+  assert.ok((await request('member', 'admin')).owned.includes('sample'));
+  await db.enrollment.updateMany({ data: { revokedAt: new Date() } });
+  await notify(bought);
+  assert.equal((await request('member', 'admin')).owned.length, 0, 'a replay must not restore revoked access');
+
+  // The buyer paid but the webhook was lost: the status check finds the transaction by email.
+  const second = await request('checkout', 'admin', 200, 'POST', buy);
+  const lost = pay('admin@example.com');
+  const now = Date.now;
+  Date.now = () => now() + 21000; // The transaction list is cached for 20 seconds.
+  await request('orders/' + second.id + '/check', 'admin', 200, 'POST');
+  Date.now = now;
+  assert.equal((await db.order.findUniqueOrThrow({ where: { id: second.id } })).transactionId, lost);
+  assert.equal(transactionLists, 2);
+
+  // A buyer without an account gets access at first login, or when an admin picks the account.
+  await notify(pay('baru@example.com'));
+  await notify(pay('late@example.com'));
+  assert.ok((await request('member', 'late')).owned.includes('sample'));
+  const [waiting, ...rest] = (await request('admin', 'admin')).purchases;
+  assert.equal(waiting.email, 'baru@example.com');
+  assert.equal(rest.length, 0);
+  const claim = 'admin/purchases/' + waiting.id;
+  await request(claim, 'late', 403, 'PUT', { userId: users.late });
+  await request(claim, 'admin', 200, 'PUT', { userId: member.id });
+  await request(claim, 'admin', 409, 'PUT', { userId: users.late });
+  assert.ok((await request('member', 'member')).owned.includes('sample'));
+
+  // A local price never hides what the Mayar page will charge.
+  await db.enrollment.deleteMany();
+  await request('admin/products/sample', 'admin', 200, 'PUT', {
+    ...partner, customFields: ['price'], price: 15000, title: 'Modul', description: 'Hi',
+  });
+  assert.equal((await request(methods + 'ABCDE', 'admin'))[0].amount, 22000);
+  const third = await request('checkout', 'admin', 200, 'POST', { ...buy, expectedPrice: 15000 });
+  assert.equal(third.amount, 22000);
+  await request('orders/' + third.id + '/close-incomplete', 'admin', 200, 'POST');
+  assert.equal((await db.order.findUniqueOrThrow({ where: { id: third.id } })).status, 'EXPIRED');
+
+  await request(reviewPath, 'admin', 200, 'PUT', { status: 'REJECTED' });
+  assert.equal(await isPartner('ABCDE', 'admin'), false);
+  await request('affiliate', 'member', 200, 'POST', form);
+  await request(reviewPath, 'admin', 200, 'PUT', approve);
+
+  await db.enrollment.deleteMany();
+  await db.purchase.deleteMany();
+  await db.orderItem.deleteMany();
+  await db.order.deleteMany();
+  await request('admin/products/sample', 'admin', 200, 'DELETE');
+  console.log('Affiliate OK');
 }
 try {
   // Public verification must work without a session, redirects, or client-side React.
@@ -322,8 +473,7 @@ try {
   assert.ok(!methods.includes('va/mandiri') && !methods.includes('va/bca'));
   const member = admin.users.find((u) => u.role === 'member');
   assert.equal((await request('member', 'member')).questions.length, 0);
-  await request('affiliate', 'member', 200, 'POST', { code: 'ABCDE', whatsapp: '08123456789' });
-  await request('admin/affiliates/' + member.id, 'admin', 200, 'PUT', { status: 'APPROVED' });
+  await affiliateFlow(member);
   const body = { productId: 'live', amount: 1, mobile: '08123456789', paymentMethod: 'va/bri' };
   await request('member', 'member', 400, 'PATCH', { mobile: 'invalid' });
   await request('member', 'member', 200, 'PATCH', { mobile: '0811111111' });

@@ -1,4 +1,5 @@
 import {api} from '../session'
+import { UnclaimedPurchases } from './AffiliateAdminPage';
 import { useMemo, useState } from 'react';
 import {
   Activity,
@@ -383,6 +384,7 @@ export function PaymentsPage() {
   return (
     <>
       <Title title="Pembayaran" subtitle="Riwayat pembayaran Eduwikan. Akses terbuka setelah verifikasi server." />
+      <UnclaimedPurchases />
       <div className="mb-5 flex flex-col gap-3 sm:flex-row">
         <SearchBox value={query} onChange={setQuery} placeholder="Cari nama pembeli atau ID order..." />
         <select value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Filter status" className={`${inputCls} sm:w-52`}>

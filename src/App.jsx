@@ -1,3 +1,4 @@
+import { rememberReferral } from './referral';
 import { useEffect, useState, lazy, Suspense } from 'react';
 import {Loading,NetworkProgress} from './app/Loading'
 import './app/fonts/font.css'
@@ -91,8 +92,7 @@ export default function App() {
   const [showIntro] = useState(() => path === '/');
   const params = new URLSearchParams(search);
   useEffect(() => {
-    const ref = params.get('ref');
-    if (ref && /^[A-Z0-9]{5,24}$/.test(ref)) sessionStorage.setItem('ref', ref);
+    rememberReferral(params);
   }, [search]);
   const area =
     path === '/auth/callback'

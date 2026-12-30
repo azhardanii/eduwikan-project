@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { claimPurchases, partnerUrl } from './affiliates.js';
 import { audit, check, db, mobile, title, id } from './common.js';
 import { ready, withMaterials } from './catalog.js';
 import { INTERVIEW_QUESTIONS } from './questions.js';
@@ -18,6 +19,7 @@ const publicUser = {
 export async function dashboard(req, res) {
   const admin = req.path === '/api/admin';
   const userId = req.user.id;
+  await claimPurchases(req.user);
   const me = await db.profile.findUniqueOrThrow({
     where: { id: userId, active: true },
     include: { grants, affiliate: true },
@@ -70,7 +72,17 @@ export async function dashboard(req, res) {
     owned,
     access,
     state: me.state,
-    affiliate: me.affiliate,
+    affiliate: me.affiliate && {
+      code: me.affiliate.code,
+      status: me.affiliate.status,
+      name: me.affiliate.name,
+      email: me.affiliate.email,
+      whatsapp: me.affiliate.whatsapp,
+      products: products.filter((p) => partnerUrl(me.affiliate, p)).map((p) => p.id),
+      missing: products
+        .filter((p) => p.sellOnline && p.mayarActive && p.mayarUrl && !partnerUrl(me.affiliate, p))
+        .map((p) => p.id),
+    },
     canPay: enabled(),
     questions: materials.some((m) => m.type === 'career' && unlocked.has(m.id)) ? INTERVIEW_QUESTIONS : [],
     products: products.map(({ materials, mayarUrl, customFields, ...p }) => ({
@@ -123,6 +135,10 @@ export async function dashboard(req, res) {
         _count: { select: { orders: { where: { status: 'PAID' } } } },
       },
     });
+    result.purchases = await db.purchase.findMany({
+      where: { userId: null },
+      orderBy: { createdAt: 'desc' },
+    });
     result.owner = req.owner;
     result.paymentIssues = paymentIssues();
   } else if (me.affiliate) {
@@ -158,18 +174,5 @@ export async function save(req, res) {
       data.state ? 'Menyimpan progres belajar' : 'Mengubah profil',
     );
   });
-  res.json({ ok: true });
-}
-export async function apply(req, res) {
-  const userId = req.user.id;
-  const whatsapp = mobile.parse(req.body.whatsapp);
-  const code = z
-    .string()
-    .trim()
-    .toUpperCase()
-    .regex(/^[A-Z0-9]{5,24}$/)
-    .parse(req.body.code);
-  check(!['ADMIN', 'PROMO', 'EDUWIKAN'].includes(code), 409, 'Kode tidak tersedia');
-  await db.affiliate.create({ data: { userId, whatsapp, code } });
   res.json({ ok: true });
 }

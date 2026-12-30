@@ -47,7 +47,22 @@ Checkout membuat tagihan sungguhan lewat [Single Payment Request v2](https://doc
 4. Setelah materi dan harga siap dijual, set `PAYMENTS_ENABLED=true` dan deploy versi v2. Periksa **Panel Admin → Produk & Harga**. Label **Checkout aktif** menandakan konfigurasi lokal dan kelengkapan produk lolos pemeriksaan. Pastikan API Mayar menerima kuncinya saat checkout.
 5. Buka **Produk & Pembelian** dari akun yang belum punya produk. Periksa nominal akhir sebelum membayar. Server [memverifikasi detail pembayaran](https://docs.mayar.id/api-reference-v2/reqpayment/detail) berdasarkan ID, pemilik, jenis, nominal dan status. Hanya pembayaran lunas yang membuat akses. Periksa **Panel Admin → Pembayaran** dan buka materi dari akun pembeli.
 
-Server memeriksa antrean tiap dua menit. Jika status terlambat, periksa riwayat dan cocokkan tagihan di Mayar sebelum membayar ulang. Untuk menghentikan penjualan baru, set `PAYMENTS_ENABLED=false` dan deploy ulang. Pertahankan konfigurasi merchant dan webhook agar pesanan lama bisa diverifikasi. Refund dan sengketa memerlukan pemeriksaan manual serta pencabutan akses. Affiliate mencatat rujukan melalui /?ref=KODE selama tab aktif. Komisi dan pencairan perlu keputusan bisnis tersendiri.
+Server memeriksa antrean tiap dua menit. Jika status terlambat, periksa riwayat dan cocokkan tagihan di Mayar sebelum membayar ulang. Untuk menghentikan penjualan baru, set `PAYMENTS_ENABLED=false` dan deploy ulang. Pertahankan konfigurasi merchant dan webhook agar pesanan lama bisa diverifikasi. Refund dan sengketa memerlukan pemeriksaan manual serta pencabutan akses.
+
+## Program affiliate
+
+Mayar menghitung dan membayar komisi. Eduwikan menyimpan pengajuan, kode referral, dan link affiliate Mayar tiap produk. Tarif komisi diatur di dashboard Mayar.
+
+1. Member mendaftar di Mayar lewat link undangan (`MAYAR_AFFILIATE_INVITE_URL` di `src/data/appData.js`), lalu mengirim formulir di menu Affiliate. Semua link affiliate Mayar ditempel sekaligus di satu kotak dan server memasangkannya ke produk. Link boleh menyusul setelah pengajuan.
+2. Admin menerima akun itu di Mayar, lalu menekan Setujui di menu Affiliate. Tombolnya aktif setelah semua produk online punya link. Link harus memuat `?ma=`, parameter yang dibaca halaman checkout Mayar.
+3. Affiliate membagikan `/?reff=KODE`. Browser pembeli menyimpan kode selama 30 hari dan kode terakhir menggantikan yang lama. Link lama `/?ref=KODE` tetap berlaku.
+4. Pembeli rujukan membayar di halaman produk Mayar lewat link affiliate. Pembeli tanpa rujukan tetap memakai checkout di aplikasi. Pembelian dengan link sendiri memakai checkout biasa dan tidak dihitung.
+
+Setelah webhook `payment.received` datang, server membaca ulang transaksi dari Mayar, memeriksa merchant dan produk, lalu membuka akses untuk akun dengan email yang sama. Jika webhook hilang, pemeriksaan status dan antrean dua menit mencari transaksi di riwayat Mayar.
+
+Pembayaran dengan email tanpa akun tersimpan di tabel `Purchase`. Akses terbuka saat pemilik email login, atau saat admin memilih akunnya di halaman Pembayaran. Aturan ini juga berlaku untuk penjualan langsung di halaman Mayar bagi produk yang terhubung.
+
+Saat ada produk online baru, setiap affiliate menambahkan linknya sendiri. Panel admin menampilkan link yang masih kurang, dan setiap perubahan link tercatat di Aktivitas. Saat menonaktifkan affiliate, cabut juga aksesnya di Mayar.
 
 ### Pembayaran dalam aplikasi
 

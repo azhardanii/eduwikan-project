@@ -1,4 +1,5 @@
-import { refreshProduct } from './mayarCatalog.js';
+import { readProduct, refreshProduct } from './mayarCatalog.js';
+import { findAffiliate, partnerUrl, reconcilePartner, settle } from './affiliates.js';
 import { timingSafeEqual } from 'node:crypto';
 import { db, env, check, id, mobile, audit } from './common.js';
 import { ready, withMaterials } from './catalog.js';
@@ -20,7 +21,7 @@ export function paymentIssues() {
 export function enabled() {
   return paymentIssues().length === 0;
 }
-async function mayar(path, body) {
+export async function mayar(path, body) {
   const response = await fetch(base + path, {
     method: body ? 'POST' : 'GET',
     redirect: 'error',
@@ -51,6 +52,10 @@ async function mayar(path, body) {
   );
   if (path.endsWith('/close')) return;
   const { data } = result;
+  if (path.startsWith('transactions?')) {
+    check(Array.isArray(data), 502, 'Daftar transaksi tidak valid.');
+    return data;
+  }
   check(z.uuid().safeParse(data?.id).success, 502, 'ID pembayaran tidak valid.');
   return data;
 }
@@ -153,12 +158,14 @@ export function directCode(method, data, total) {
   return null;
 }
 export function methodLabel(method) {
+  if (method === 'partner') return 'Halaman pembayaran Mayar';
   const label = labels[method] || 'Pembayaran Eduwikan';
   return method?.startsWith('va/') ? label + ' VA' : label;
 }
 export function instructions(order) {
   const active = order.status === 'PENDING' && order.expiresAt > new Date();
   const wallet = order.paymentMethod?.startsWith('ewallet/');
+  const partner = order.paymentMethod === 'partner';
   return {
     id: order.id,
     amount: order.total,
@@ -166,9 +173,27 @@ export function instructions(order) {
     method: order.paymentMethod,
     label: methodLabel(order.paymentMethod),
     code: active && !wallet ? order.paymentCode : null,
-    action: active && wallet ? walletUrl(order.paymentCode) : null,
-    awaitingCode: !order.mayarId,
+    action: active && partner ? order.paymentUrl : active && wallet ? walletUrl(order.paymentCode) : null,
+    awaitingCode: !partner && !order.mayarId,
   };
+}
+// The Mayar page always charges Mayar's own price, even when Eduwikan shows a custom one.
+async function partnerOffer(user, product, code) {
+  const affiliate = await findAffiliate(user, code);
+  const url = partnerUrl(affiliate, product);
+  if (!url) return { affiliate };
+  const custom = product.customFields.includes('price');
+  return { affiliate, url, price: custom ? (await readProduct(product.mayarUrl)).price : product.price };
+}
+export async function checkoutMethods(req, res) {
+  check(enabled(), 503, 'Pembayaran belum dibuka.');
+  const { product: key, ref } = req.query;
+  if (key && ref) {
+    const product = await db.product.findUniqueOrThrow({ where: { id: id.parse(key) } });
+    const offer = await partnerOffer(req.user, product, ref);
+    if (offer.url) return res.json([{ id: 'partner', label: methodLabel('partner'), amount: offer.price }]);
+  }
+  res.json(await paymentMethods());
 }
 export async function checkout(req, res) {
   check(enabled(), 503, 'Pembayaran belum dibuka.');
@@ -183,7 +208,7 @@ export async function checkout(req, res) {
     const current = await db.order.findUniqueOrThrow({ where: { id: existing.id } });
     if (current.status === 'PENDING') {
       check(
-        current.mayarId && current.expiresAt > new Date(),
+        (current.mayarId || current.paymentMethod === 'partner') && current.expiresAt > new Date(),
         409,
         'Tagihan masih diproses. Cek riwayat pembayaran.',
       );
@@ -197,20 +222,17 @@ export async function checkout(req, res) {
       'Harga berubah. Muat ulang halaman untuk melihat harga terbaru.');
     product.title = latest.title;
   }
-  const phone = mobile.parse(req.body.mobile);
-  const method = req.body.paymentMethod;
+  const offer = await partnerOffer(req.user, product, req.body.referral);
+  const phone = offer.url ? undefined : mobile.parse(req.body.mobile);
+  const method = offer.url ? 'partner' : req.body.paymentMethod;
   check(
-    typeof method === 'string' && (await paymentMethods()).some((m) => m.id === method),
+    offer.url ||
+    (typeof method === 'string' && (await paymentMethods()).some((m) => m.id === method)),
     400,
     'Metode pembayaran tidak tersedia.',
   );
-  const code = req.body.referral;
-  const affiliate = code
-    ? await db.affiliate.findFirst({
-        where: { code: id.parse(code), status: 'APPROVED', userId: { not: userId }, user: { active: true } },
-      })
-    : null;
-  const expiresAt = new Date(Date.now() + 30 * 60000);
+  const total = offer.url ? offer.price : product.price;
+  const expiresAt = new Date(Date.now() + (offer.url ? 24 * 60 : 30) * 60000);
   const order = await db.$transaction(
     async (tx) => {
       check(
@@ -225,14 +247,16 @@ export async function checkout(req, res) {
           paymentMethod: method,
           userId,
           expiresAt,
-          total: product.price,
-          affiliateId: affiliate?.userId,
-          items: { create: { productId, price: product.price } },
+          total,
+          paymentUrl: offer.url,
+          affiliateId: offer.affiliate?.userId,
+          items: { create: { productId, price: total } },
         },
       });
     },
     { isolationLevel: 'Serializable' },
   );
+  if (offer.url) return res.json(instructions(order));
   try {
     const data = await mayar('payments/create', {
       paymentMethod: method,
@@ -270,6 +294,7 @@ export async function checkout(req, res) {
 }
 export async function reconcile(order) {
   if (!order || order.status !== 'PENDING') return;
+  if (order.paymentMethod === 'partner') return reconcilePartner(order);
   if (!order.mayarId) {
     if (order.expiresAt < new Date())
       await db.order.updateMany({
@@ -324,6 +349,14 @@ export async function closeIncomplete(req, res) {
   const order = await db.order.findFirstOrThrow({
     where: { id: z.uuid().parse(req.params.key), userId: req.user.id, status: 'PENDING', paymentCode: null },
   });
+  if (order.paymentMethod === 'partner') {
+    await reconcile(order);
+    await db.order.updateMany({
+      where: { id: order.id, status: 'PENDING' },
+      data: { status: 'EXPIRED', pendingKey: null },
+    });
+    return res.json({ ok: true });
+  }
   check(order.mayarId, 409, 'Tagihan masih dibuat.');
   const status = await reconcile(order);
   if (status === 'unpaid') {
@@ -345,7 +378,9 @@ export async function webhook(req, res) {
     const order = await db.order.findFirst({
       where: { OR: [{ mayarId: { in: keys } }, { transactionId: { in: keys } }] },
     });
+    const transactionId = data.transactionId || data.id;
     if (order) await reconcile(order);
+    else if (z.uuid().safeParse(transactionId).success) await settle(transactionId);
   }
   res.json({ ok: true });
 }
