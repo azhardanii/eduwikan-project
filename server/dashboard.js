@@ -73,9 +73,9 @@ export async function dashboard(req, res) {
     affiliate: me.affiliate,
     canPay: enabled(),
     questions: materials.some((m) => m.type === 'career' && unlocked.has(m.id)) ? INTERVIEW_QUESTIONS : [],
-    products: products.map(({ materials, mayarUrl, ...p }) => ({
+    products: products.map(({ materials, mayarUrl, customFields, ...p }) => ({
       ...p,
-      ...(admin && { mayarUrl }),
+      ...(admin && { mayarUrl, customFields }),
       ready: ready({ ...p, materials }),
       accessIds: materials.map((m) => m.materialId),
     })),

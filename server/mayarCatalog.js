@@ -105,9 +105,23 @@ export async function readProduct(value) {
   }
 }
 
+export function syncedFields(source, customFields) {
+  const data = { ...source };
+  for (const field of customFields) delete data[field];
+  if (customFields.includes('description')) {
+    delete data.tagline;
+    delete data.features;
+  }
+  return data;
+}
+
 export async function refreshProduct(product) {
   const data = await readProduct(product.mayarUrl);
-  return db.product.update({ where: { id: product.id, mayarUrl: product.mayarUrl }, data });
+  // A concurrent edit may have changed the link or locked another field during fetch.
+  return db.product.update({
+    where: { id: product.id, mayarUrl: product.mayarUrl, customFields: { equals: product.customFields } },
+    data: syncedFields(data, product.customFields),
+  });
 }
 
 let running = false;
@@ -117,7 +131,7 @@ export async function syncCatalog() {
   try {
     const rows = await db.product.findMany({
       where: { mayarUrl: { not: '' } },
-      select: { id: true, mayarUrl: true },
+      select: { id: true, mayarUrl: true, customFields: true },
     });
     for (const row of rows) {
       try {

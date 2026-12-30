@@ -1,4 +1,4 @@
-import { readProduct } from './mayarCatalog.js';
+import { readProduct, syncedFields } from './mayarCatalog.js';
 import { quizSchema } from './quiz.js';
 import { z } from 'zod';
 import { db, id, title, check, admins, audit } from './common.js';
@@ -10,6 +10,7 @@ const video = z
     /^https:\/\/(?:www\.|m\.)?(?:youtube\.com\/(?:watch\?.*v=|embed\/|shorts\/|live\/)|youtu\.be\/)[\w-]{11}/,
   )
   .or(z.literal(''));
+const overrides = z.array(z.enum(['title', 'price', 'description'])).max(3).default([]);
 const product = z.object({
   title,
   short: title,
@@ -67,12 +68,19 @@ export async function change(req, res) {
             const duplicate = await tx.product.findFirst({ where: { mayarUrl: source.mayarUrl, id: { not: key } } });
             check(!duplicate, 409, 'Link Mayar sudah dipakai produk lain. Edit produk tersebut.');
           }
+          const customFields = source ? overrides.parse(body.customFields) : [];
+          const synced = source ? syncedFields(source, customFields) : { mayarUrl: '', mayarActive: true };
+          if (customFields.includes('description')) {
+            const lines = product.shape.description.parse(body.description).split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+            synced.tagline = lines[0]?.slice(0, 500) || '';
+            synced.features = lines.slice(1, 6).filter(line => line.length <= 240);
+          }
           const { accessIds, ...manual } = product.parse(source ? {
-            emoji: '📦', sellOnline: true, accessIds: [], ...body, ...source,
+            emoji: '📦', sellOnline: true, accessIds: [], ...body, ...synced,
             short: body.short?.trim() || source.title.split(/\s+/)[0],
             brand: body.brand?.trim() || 'Eduwikan',
           } : body);
-          const fields = { ...manual, ...(source || { mayarUrl: '', mayarActive: true }) };
+          const fields = { ...synced, ...manual, customFields };
           const links = accessIds.map((materialId, position) => ({ position, materialId }));
           await tx.product.upsert({
             where: { id: key },

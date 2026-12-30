@@ -134,7 +134,7 @@ function AccessPicker({ value, onChange }) {
   );
 }
 
-const EMPTY_PRODUCT = { mayarUrl: '', title: '', short: '', emoji: '📦', brand: '', tagline: '', description: '', price: '', sellOnline: true, features: [], accessIds: [] };
+const EMPTY_PRODUCT = { customFields: [], mayarUrl: '', title: '', short: '', emoji: '📦', brand: '', tagline: '', description: '', price: '', sellOnline: true, features: [], accessIds: [] };
 
 function ProductModal({ initial, onSave, onClose }) {
   const [form, setForm] = useState(() => ({ ...EMPTY_PRODUCT, ...initial, featuresText: (initial?.features || []).join('\n') }));
@@ -156,10 +156,19 @@ function ProductModal({ initial, onSave, onClose }) {
   }, [linked, form.mayarUrl]);
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
 
+  const toggleCustom = (key) => {
+    const custom = form.customFields.includes(key);
+    setForm({
+      ...form,
+      [key]: custom ? form[key] : preview[key],
+      customFields: custom ? form.customFields.filter(k => k !== key) : [...form.customFields, key],
+    });
+  };
+
   const submit = (e) => {
     e.preventDefault();
     if (linked) {
-      if (preview?.title) onSave(form);
+      if (preview?.title) onSave({ ...form, price: Number(form.price) });
       return;
     }
     const { featuresText, ...rest } = form;
@@ -190,12 +199,39 @@ function ProductModal({ initial, onSave, onClose }) {
           <label className="block text-sm font-semibold">Link produk Mayar
             <input type="url" value={form.mayarUrl} onChange={set('mayarUrl')} placeholder="https://dewimalini.myr.id/pl/..." className={`${inputCls} mt-1.5`} />
           </label>
-          <p className="mt-2 text-sm text-ew-muted">Nama, harga, deskripsi dan status diperbarui tiap 5 menit. Kosongkan untuk mengelola produk secara manual.</p>
+          <p className="mt-2 text-sm text-ew-muted">Kolom yang mengikuti Mayar diperbarui tiap 5 menit. Pilih “Edit sendiri” untuk menyimpan nilai khusus di Eduwikan.</p>
           {linked ? <div aria-live="polite" className="mt-3 text-sm">
             {!preview ? 'Membaca produk Mayar…' : preview.error ? <span className="text-red-700">{preview.error}</span> : <>
-              <strong>{preview.title} · {formatRupiah(preview.price)}</strong>
               {!preview.mayarActive && <p>Produk tidak aktif di Mayar dan disembunyikan dari katalog.</p>}
-              <p className="mt-2 max-h-32 overflow-auto whitespace-pre-line">{preview.description}</p>
+              {Object.entries({ title: 'Nama produk', price: 'Harga (Rp)', description: 'Deskripsi' }).map(([key, label]) => {
+                const custom = form.customFields.includes(key);
+                const props = {
+                  id: 'product-' + key,
+                  value: custom ? form[key] : preview[key],
+                  readOnly: !custom,
+                  onChange: set(key),
+                  className: inputCls + ' mt-1.5 read-only:bg-slate-50',
+                };
+                return (
+                  <div key={key} className="mt-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <label htmlFor={props.id} className="font-semibold">{label}</label>
+                      <button type="button" onClick={() => toggleCustom(key)}
+                        aria-label={(custom ? 'Ikuti Mayar untuk ' : 'Edit sendiri ') + label}
+                        className="font-semibold text-ew-navy underline underline-offset-4">
+                        {custom ? 'Ikuti Mayar' : 'Edit sendiri'}
+                      </button>
+                    </div>
+                    {key === 'description' ? <textarea {...props} rows={5} maxLength={8000} />
+                      : key === 'price' ? <input {...props} required type="number" min="1" max="2000000000" />
+                      : <input {...props} required maxLength={240} />}
+                    <p className="mt-1 text-xs text-ew-muted">
+                      {custom ? 'Khusus Eduwikan' : 'Mengikuti Mayar'}
+                      {key === 'price' && ' · Harga checkout ' + formatRupiah(Number(props.value))}
+                    </p>
+                  </div>
+                );
+              })}
             </>}
           </div> : (
           <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_180px]">

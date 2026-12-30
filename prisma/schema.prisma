@@ -59,6 +59,7 @@ model Product {
   price       Int
   sellOnline  Boolean           @default(false)
   mayarUrl    String
+  customFields String[]         @default([])
   mayarActive Boolean           @default(true)
   features    String[]
   materials   ProductMaterial[]

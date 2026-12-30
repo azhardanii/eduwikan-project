@@ -95,7 +95,7 @@ app.get('/api/products', async (req, res) => {
     include: withMaterials,
   });
   res.json(
-    rows.map(({ materials, mayarUrl, ...p }) => ({
+    rows.map(({ materials, mayarUrl, customFields, ...p }) => ({
       ...p,
       available: enabled() && ready({ ...p, materials }),
     })),

@@ -242,6 +242,29 @@ try {
   const { refreshProduct } = await import('../server/mayarCatalog.js');
   const saved = await db.product.findUniqueOrThrow({ where: { id: 'sample' } });
   assert.equal(saved.price, 27000);
+  const custom = {
+    mayarUrl, accessIds: ['career-tools'], customFields: ['title', 'price', 'description'],
+    title: 'Nama lokal', price: 19000, description: 'Kelas lokal\nLatihan',
+  };
+  await request('admin/products/sample', 'admin', 200, 'PUT', custom);
+  sample.name = 'Nama baru';
+  sample.amount = 33000;
+  await assert.rejects(refreshProduct(saved), { code: 'P2025' });
+  const getSample = async () => (await request('admin', 'admin')).products.find(p => p.id === 'sample');
+  const afterSync = await refreshProduct(await getSample());
+  assert.equal(afterSync.title, custom.title);
+  assert.equal(afterSync.price, custom.price);
+  assert.equal(afterSync.description, custom.description);
+  assert.deepEqual(afterSync.features, ['Latihan']);
+  await request('admin/products/sample', 'admin', 200, 'PUT', { ...await getSample(), emoji: '📚' });
+  assert.equal((await getSample()).price, custom.price);
+  await request('admin/products/sample', 'admin', 200, 'PUT', { ...custom, customFields: ['price'] });
+  const mixed = await refreshProduct(await getSample());
+  assert.equal(mixed.title, sample.name);
+  assert.equal(mixed.description, 'Hi');
+  assert.equal(mixed.price, custom.price);
+  await request('admin/products/sample', 'admin', 200, 'PUT', { ...custom, customFields: [] });
+  assert.equal((await getSample()).price, sample.amount);
   sample.status = 'inactive';
   await refreshProduct(saved);
   assert.equal((await request('products', null)).some(p => p.id === 'sample'), false);
