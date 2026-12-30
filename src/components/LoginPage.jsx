@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, CheckCircle2, Loader2, Mail, ShoppingBag } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Mail, ShoppingBag } from 'lucide-react';
+import { Busy } from '../app/Loading';
 import { BrandLogo, GoogleIcon, LOGO_SRC } from '../app/shared';
 const HIGHLIGHTS = [
   'Belajar Excel dari 0 sampai Pivot Table',
@@ -118,14 +119,12 @@ export function LoginPage({ onBackHome, onLoginSuccess, onSeeProducts, buyProduc
             disabled={loading}
             className="mt-10 flex w-full items-center justify-center gap-3 rounded-2xl bg-ew-navy px-5 py-4 text-base font-bold text-white shadow-lg shadow-ew-navy/20 transition-all hover:-translate-y-0.5 hover:bg-ew-navy-deep disabled:translate-y-0 disabled:opacity-80"
           >
-            {loading ? (
-              <Loader2 className="h-5 w-5 animate-spin" />
-            ) : (
+            {!loading && (
               <span className="flex h-7 w-7 items-center justify-center rounded-full bg-white">
                 <GoogleIcon className="h-4 w-4" />
               </span>
             )}
-            {loading ? 'Menghubungkan ke Google...' : 'Login with Google'}
+            {loading ? <Busy>Menghubungkan ke Google…</Busy> : 'Login with Google'}
           </button>
 
           <div className="mt-6 flex gap-3 rounded-2xl border border-ew-line bg-ew-bg p-4">

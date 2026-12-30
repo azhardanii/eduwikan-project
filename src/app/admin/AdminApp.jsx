@@ -1,3 +1,4 @@
+import { CloseSidebar, OpenSidebar, useSidebar } from '../sidebarToggle';
 import { useState } from 'react';
 import {
   Activity,
@@ -48,6 +49,7 @@ export function AdminApp({ path, onLogout, data, setData }) {
     }
   };
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [sidebarShown, toggleSidebar] = useSidebar();
   const [toast, showToast] = useToast();
 
   const current = NAV.find((n) => n.to === path) || NAV[0];
@@ -68,6 +70,7 @@ export function AdminApp({ path, onLogout, data, setData }) {
         >
           <X className="h-5 w-5" />
         </button>
+        {!mobileOpen && <CloseSidebar onClick={toggleSidebar} />}
       </div>
       <nav className="flex-1 space-y-0.5 overflow-y-auto px-3 py-3" aria-label="Menu admin">
         {NAV.map((n) => {
@@ -111,7 +114,7 @@ export function AdminApp({ path, onLogout, data, setData }) {
   return (
     <AdminContext.Provider value={{ ...data, mutate, showToast, navigate }}>
       <div className="dashboard flex min-h-screen bg-ew-bg font-sans text-ew-ink">
-        <aside className="sticky top-0 hidden h-screen w-[260px] shrink-0 lg:block">{sidebar}</aside>
+        <aside className={`sticky top-0 hidden h-screen w-[260px] shrink-0 ${sidebarShown ? 'lg:block' : ''}`}>{sidebar}</aside>
         {mobileOpen && (
           <div className="fixed inset-0 z-50 lg:hidden">
             <div className="absolute inset-0 bg-ew-ink/50" onClick={() => setMobileOpen(false)} />
@@ -131,6 +134,7 @@ export function AdminApp({ path, onLogout, data, setData }) {
               >
                 <Menu className="h-6 w-6" />
               </button>
+              {!sidebarShown && <OpenSidebar onClick={toggleSidebar} />}
               <p className="font-semibold text-ew-ink">
                 Eduwikan <span className="text-ew-muted font-normal">/ Admin</span>
               </p>

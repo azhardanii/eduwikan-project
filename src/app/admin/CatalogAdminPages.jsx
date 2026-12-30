@@ -1,7 +1,7 @@
 import { api } from '../session';
 import {LessonEditor,lessonSource} from './LessonEditor'
 import {lessonError} from './lessonDocument'
-import {Loading} from '../Loading'
+import { Busy } from '../Loading';
 import { questionError,newQuestion, QuizEditor } from './QuizEditor';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -533,7 +533,7 @@ function AccessModal({ initial, onSave, onClose }) {
         <>
           {failure&&<span role="alert" className="mr-auto self-center text-sm text-rose-700">{failure}</span>}
           <button type="button" onClick={close} className="rounded-xl border border-ew-line px-5 py-2.5 font-semibold">Batal</button>
-          <button type="submit" form="access-form" disabled={saving || (form.type==='interactive' && !draft)} className="rounded-xl bg-ew-navy px-5 py-2.5 font-semibold text-white disabled:opacity-60">{saving ? <Loading>Menyimpan…</Loading> : 'Simpan'}</button>
+          <button type="submit" form="access-form" disabled={saving || (form.type==='interactive' && !draft)} className="rounded-xl bg-ew-navy px-5 py-2.5 font-semibold text-white disabled:opacity-60">{saving ? <Busy>Menyimpan…</Busy> : 'Simpan'}</button>
         </>
       }
     >

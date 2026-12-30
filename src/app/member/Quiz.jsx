@@ -1,4 +1,4 @@
-import { Loading } from '../Loading';
+import { Busy, Loading } from '../Loading';
 import { track } from '../pending';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../session';
@@ -246,7 +246,7 @@ export function Quiz({ item }) {
         </p>
         {message}
         <button className={primary} disabled={!name.trim() || busy} onClick={start}>
-          {busy ? <Loading>Memulai…</Loading> : 'Mulai kuis'}
+          {busy ? <Busy>Memulai…</Busy> : 'Mulai kuis'}
         </button>
       </section>
     );
@@ -299,7 +299,7 @@ export function Quiz({ item }) {
         </button>
         {remaining === 0 || (index === questions.length - 1 && !left) ? (
           <button className={primary} disabled={busy} onClick={finish}>
-            {busy ? <Loading>Menghitung skor…</Loading> : 'Kumpulkan'}
+            {busy ? <Busy>Menghitung skor…</Busy> : 'Kumpulkan'}
           </button>
         ) : (
           <button

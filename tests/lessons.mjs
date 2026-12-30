@@ -135,6 +135,7 @@ export async function lessonScreens(page, base, users, capture) {
     assert.fail(name + ' stopped at ' + top);
   };
   await page.setViewportSize({ width: 1366, height: 900 });
+  await loaderScreens(page, base, capture);
   for (const id of ['template', 'bank']) {
     await page.goto(base + '/dashboard/p/kelas');
     const menu = page.getByRole('navigation', { name: 'Menu member' });
@@ -192,4 +193,70 @@ export async function lessonScreens(page, base, users, capture) {
   await page.unroute('**/api/outlines', outline);
   await page.unroute('**/api/files/*', file);
   console.log('Lesson sections and checkboxes OK');
+}
+
+/** The loader must stay for as long as the work takes, name the step, and then leave. */
+async function loaderScreens(page, base, capture) {
+  const hold = async (pattern) => {
+    let release;
+    const gate = new Promise((resolve) => (release = resolve));
+    const handler = async (route) => {
+      await gate;
+      await route.fallback();
+    };
+    await page.route(pattern, handler);
+    return async () => {
+      release();
+      await page.unroute(pattern, handler);
+    };
+  };
+  const boot = page.locator('#boot');
+  const script = await hold('**/assets/index-*.js');
+  await page.goto(base + '/dashboard/akses/template', { waitUntil: 'commit' });
+  await boot.getByText('Memuat aplikasi…').waitFor();
+  assert.equal(await page.getByText('Kamu bisa melihat informasi produk').count(), 0);
+  const member = await hold('**/api/member');
+  await script();
+  await boot.getByText('Memuat materi dan progres…').waitFor();
+  await page.waitForTimeout(1500);
+  assert.ok(await boot.isVisible());
+  await capture('loader-page-1366');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await capture('loader-page-390');
+  await page.setViewportSize({ width: 1366, height: 900 });
+  const file = await hold('**/api/files/*');
+  await member();
+  await boot.waitFor({ state: 'hidden' });
+  const panel = page.getByRole('main').getByRole('status');
+  await panel.getByText('Mengunduh materi…').waitFor();
+  await page.waitForTimeout(600);
+  await capture('loader-lesson-1366');
+  await file();
+  await panel.waitFor({ state: 'detached' });
+  const menu = page.getByRole('navigation', { name: 'Menu member' });
+  const frame = page.locator('iframe[title="Rumus template"]');
+  assert.equal((await frame.boundingBox()).width, 1106);
+  await capture('sidebar-open');
+  await page.getByRole('button', { name: 'Tutup sidebar' }).press('Enter');
+  await menu.waitFor({ state: 'hidden' });
+  assert.equal((await frame.boundingBox()).width, 1366);
+  await page.waitForFunction(() => document.activeElement.id === 'sidebar-open');
+  await capture('sidebar-closed');
+  await page.reload();
+  await page.getByRole('button', { name: 'Buka sidebar' }).waitFor();
+  assert.equal(await menu.isVisible(), false);
+  // A closed desktop sidebar must not affect the phone menu.
+  await page.setViewportSize({ width: 390, height: 844 });
+  assert.equal(await page.getByRole('button', { name: 'Buka sidebar' }).isVisible(), false);
+  await page.getByRole('button', { name: 'Buka menu' }).click();
+  await page.getByRole('dialog', { name: 'Navigasi' }).waitFor();
+  assert.equal(await page.getByRole('button', { name: 'Tutup sidebar' }).count(), 0);
+  await page.getByRole('button', { name: 'Tutup menu' }).click();
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await page.getByRole('button', { name: 'Buka sidebar' }).click();
+  await menu.waitFor();
+  await page.goto(base + '/');
+  assert.equal(await boot.isVisible(), false);
+  assert.match(await (await page.request.get(base + '/')).text(), /<noscript>[^]*Kebijakan Privasi/);
+  console.log('Loader OK');
 }

@@ -1,4 +1,4 @@
-import {Loading} from '../Loading'
+import { Busy, Loading } from '../Loading';
 import { useEffect, useRef, useState } from 'react';
 import {
   Check,
@@ -103,9 +103,7 @@ function PartnerCheckout({ order, email, busy, cancel }) {
       </div>
       <div className="relative h-[max(360px,54dvh)] overflow-hidden rounded-xl border border-ew-line bg-[#f8f9fa] px-3">
         {!loaded && (
-          <div className="absolute inset-0 grid place-items-center">
-            <Loading>Memuat halaman pembayaran…</Loading>
-          </div>
+          <Loading fill>Memuat halaman pembayaran…</Loading>
         )}
         <iframe
           ref={frame}
@@ -479,11 +477,11 @@ export function BillingModal({ product, onClose }) {
                     ))}
                   </div>
                 ) : (
-                  <p className="text-sm text-ew-muted" role="status">
+                  <div className="text-sm text-ew-muted">
                     {methods
                       ? 'Metode pembayaran belum tersedia. Tutup dan buka kembali untuk mencoba lagi.'
                       : <Loading>Memuat metode pembayaran…</Loading>}
-                  </p>
+                  </div>
                 )}
               </fieldset>
             </>
@@ -508,7 +506,7 @@ export function BillingModal({ product, onClose }) {
               disabled={busy || !method}
             >
               <LockKeyhole size={17} />
-              {busy ? <Loading>Menyiapkan tagihan…</Loading> : partner ? 'Lanjut ke pembayaran' : 'Bayar ' + formatRupiah(price)}
+              {busy ? <Busy>Menyiapkan tagihan…</Busy> : partner ? 'Lanjut ke pembayaran' : 'Bayar ' + formatRupiah(price)}
             </button>
           </footer>
         )}

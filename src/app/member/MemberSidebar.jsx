@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { linkProps } from '../../router';
 import { BrandLogo } from '../shared';
+import { CloseSidebar } from '../sidebarToggle';
 import { lessonCount, useMember } from './memberStore';
 import { ACCESS_ICON, accessPath } from './AccessPages';
 
@@ -160,7 +161,7 @@ function Group({ product, items, owned, activeTo, section, close, first }) {
   );
 }
 
-export function MemberSidebar({ activeTo, section, showAdminLink, onLogout, mobileOpen, onClose }) {
+export function MemberSidebar({ activeTo, section, showAdminLink, onLogout, mobileOpen, onClose, shown, onToggle }) {
   const { products, access, owned } = useMember();
   const byId = new Map(access.map((item) => [item.id, item]));
   const nav = useRef(null);
@@ -205,6 +206,7 @@ export function MemberSidebar({ activeTo, section, showAdminLink, onLogout, mobi
         >
           <X size={20} />
         </button>
+        {!mobileOpen && <CloseSidebar onClick={onToggle} />}
       </div>
       <nav
         ref={nav}
@@ -259,6 +261,6 @@ export function MemberSidebar({ activeTo, section, showAdminLink, onLogout, mobi
       {content}
     </dialog>
   ) : (
-    <aside className="sticky top-0 hidden h-dvh w-[260px] shrink-0 lg:block">{content}</aside>
+    <aside className={`sticky top-0 hidden h-dvh w-[260px] shrink-0 ${shown ? 'lg:block' : ''}`}>{content}</aside>
   );
 }

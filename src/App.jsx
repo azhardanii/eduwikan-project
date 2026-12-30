@@ -1,6 +1,6 @@
 import { rememberReferral } from './referral';
 import { useEffect, useState, lazy, Suspense } from 'react';
-import {Loading,NetworkProgress} from './app/Loading'
+import { NetworkProgress, PageLoading } from './app/Loading'
 import './app/fonts/font.css'
 import './app/dashboard.css'
 import { V1Page } from './variants/v1/V1Page';
@@ -16,6 +16,7 @@ import { api, auth, callback, login, logout } from './app/session';
 function Protected({ path, search, area }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
+  const [step, setStep] = useState(area === 'callback' ? 'Menghubungkan akun Google…' : 'Memuat sesi…');
   const buy = new URLSearchParams(search).get('buy');
   useEffect(() => {
     let gone = false,
@@ -41,8 +42,11 @@ function Protected({ path, search, area }) {
       }
       const order = new URLSearchParams(search).get('order');
       if (order && /^[a-f0-9-]{36}$/.test(order)) {
+        setStep('Memeriksa pembayaran…');
         await api('/orders/' + order + '/check', 'POST').catch(() => {});
       }
+      if (gone) return;
+      setStep(area === 'admin' ? 'Memuat data admin…' : 'Memuat materi dan progres…');
       const result = await api('/' + area);
       if (!gone) setData(result);
     };
@@ -65,11 +69,7 @@ function Protected({ path, search, area }) {
       </main>
     );
   if (!data)
-    return (
-      <p className="p-12 text-center" role="status">
-        <Loading>Memeriksa sesi…</Loading>
-      </p>
-    );
+    return <PageLoading>{step}</PageLoading>;
   if (area === 'login')
     return (
       <LoginPage
@@ -81,7 +81,7 @@ function Protected({ path, search, area }) {
     );
   const Page = area === 'admin' ? AdminApp : MemberApp;
   return (
-    <Suspense fallback={<p className="p-10"><Loading>Memuat dashboard…</Loading></p>}>
+    <Suspense fallback={<PageLoading>Membuka dashboard…</PageLoading>}>
       <NetworkProgress/>
       <Page path={path} search={search} data={data} setData={setData} onLogout={logout} />
     </Suspense>

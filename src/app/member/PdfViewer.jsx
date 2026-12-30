@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { FileText, Loader2, Maximize, Minimize, Minus, Plus } from 'lucide-react';
+import { FileText, Maximize, Minimize, Minus, Plus } from 'lucide-react';
+import { Loading } from '../Loading';
 import { loadPdf } from '../pdfStore';
 
 // pdf.js is ~1 MB, so it's only loaded when a PDF is opened.
@@ -214,9 +215,7 @@ export function PdfViewer({ pdf }) {
         onContextMenu={(e) => e.preventDefault()}
       >
         {state.status === 'loading' && (
-          <p className="flex items-center justify-center gap-2 py-16 text-ew-muted">
-            <Loader2 className="h-5 w-5 animate-spin" /> Membuka PDF...
-          </p>
+          <Loading>Membuka PDF…</Loading>
         )}
         {state.status === 'error' && (
           <p className="py-16 text-center text-ew-muted">

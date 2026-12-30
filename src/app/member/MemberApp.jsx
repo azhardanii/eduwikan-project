@@ -8,6 +8,7 @@ import { Toast, useToast } from '../shared';
 import { unlockedAccess } from '../catalogStore';
 import { MemberContext } from './memberStore';
 import { MemberSidebar } from './MemberSidebar';
+import { OpenSidebar, useSidebar } from '../sidebarToggle';
 import { BerandaPage, KelasInteraktifPage, ProdukPage } from './HomePages';
 import { AccessViewerPage, NotFound, ProductDetailPage } from './AccessPages';
 import { CareerSummaryPage, ChecklistPage, InterviewPage, QuestionsPage, TrackerPage } from './CareerPages';
@@ -67,6 +68,7 @@ export function MemberApp({ path, search, onLogout, data, setData }) {
   const setApplications = (fn) => persist('applications', fn);
   const [billingProduct, setBillingProduct] = useState(null);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [sidebarShown, toggleSidebar] = useSidebar();
   const [toast, showToast] = useToast();
 
   const member = useMemo(() => {
@@ -185,6 +187,8 @@ export function MemberApp({ path, search, onLogout, data, setData }) {
           onLogout={onLogout}
           mobileOpen={mobileOpen}
           onClose={() => setMobileOpen(false)}
+          shown={sidebarShown}
+          onToggle={toggleSidebar}
         />
         <div className="flex min-w-0 flex-1 flex-col">
           <header className="sticky top-0 z-30 flex h-[72px] items-center justify-between gap-3 border-b border-ew-line bg-white px-3 sm:px-8">
@@ -196,6 +200,7 @@ export function MemberApp({ path, search, onLogout, data, setData }) {
             >
               <Menu className="h-6 w-6" />
             </button>
+            {!sidebarShown && <OpenSidebar onClick={toggleSidebar} />}
             <MaterialSearch />
             <a {...linkProps('/dashboard/account')} className="flex items-center gap-3">
               <span className="hidden text-right sm:block">

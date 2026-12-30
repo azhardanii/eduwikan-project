@@ -122,7 +122,7 @@ function YouTubePlayer({ src, title }) {
   // YouTube requires the site origin (error 153). Keep no-referrer elsewhere.
   return (
     <div className="relative h-full w-full bg-slate-950">
-    {loaded!==src&&<div className="absolute inset-0 grid place-items-center text-white pointer-events-none"><Loading>Memuat video…</Loading></div>}
+    {loaded !== src && <Loading fill>Memuat video…</Loading>}
     <iframe
       onLoad={()=>setLoaded(src)}
       key={src}
@@ -326,13 +326,12 @@ export function InteractiveViewer({ fileId, title, source, outline = noOutline, 
     return () => { active = false; };
   }, [fileId,source]);
 
-  if (html === null) return <div className="grid h-full place-items-center"><Loading>Memuat materi…</Loading></div>;
-  if (!html) return <NotReady text="Materi gagal dibuka. Coba muat ulang halaman." />;
+  if (html === '') return <NotReady text="Materi gagal dibuka. Coba muat ulang halaman." />;
   return (
     <>
       <div className="relative h-full">
-      {!ready&&<div className="absolute inset-0 grid place-items-center bg-white pointer-events-none"><Loading>Menyiapkan halaman…</Loading></div>}
-      <iframe
+      {!ready && <Loading fill>{html === null ? 'Mengunduh materi…' : 'Menyiapkan halaman…'}</Loading>}
+      {html !== null && <iframe
         ref={reader}
         title={title}
         sandbox="allow-scripts allow-downloads allow-popups"
@@ -345,7 +344,7 @@ export function InteractiveViewer({ fileId, title, source, outline = noOutline, 
           frame.dataset.sent = 'true';
           frame.contentWindow.postMessage(html, '*');
         }}
-      />
+      />}
       </div>
       <dialog
         ref={dialog}
