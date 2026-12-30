@@ -43,15 +43,18 @@ function gambar(cv, d, bg) {
     x = Math.round(1282.5 * z - (n * m) / 2),
     y = Math.round(820 * z - (n * m) / 2);
   g.setTransform(1, 0, 0, 1, 0, 0);
+  // A four-module quiet zone keeps the frame clear of the QR.
+  g.fillStyle = '#fff';
+  g.fillRect(x - 4 * m, y - 4 * m, (n + 8) * m, (n + 8) * m);
   g.fillStyle = '#000';
   for (let r = 0; r < n; r++)
     for (let c = 0; c < n; c++) if (q.isDark(r, c)) g.fillRect(x + c * m, y + r * m, m, m);
 }
-export async function drawCertificate(d) {
+export async function drawCertificate(d, url) {
   const [bg] = await aset;
   const c = document.createElement('canvas');
   c.width = 3072;
   c.height = 2048;
-  gambar(c, { ...d, url: location.origin + '/api/certificates/' + d.id }, bg);
+  gambar(c, { ...d, url }, bg);
   return c;
 }

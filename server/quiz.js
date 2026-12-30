@@ -1,3 +1,4 @@
+import { verificationPage } from './verification.js';
 import { randomInt } from 'node:crypto';
 import { z } from 'zod';
 import { db, check, id } from './common.js';
@@ -147,22 +148,17 @@ export async function certificates(req, res) {
   res.json(rows.map(certificate));
 }
 export async function verify(req, res) {
-  const row = await db.quizAttempt.findUnique({
-    where: { id: z.uuid().parse(req.params.key), completedAt: { not: null } },
-    select: fields,
-  });
-  check(row, 404, 'Sertifikat tidak ditemukan.');
-  const d = certificate(row);
-  res
-    .type('text/plain')
-    .send(
-      [
-        'Sertifikat Eduwikan terverifikasi',
-        d.no,
-        d.nama,
-        d.title,
-        d.tgl,
-        'Skor ' + d.skor + ' · ' + d.pred,
-      ].join('\n'),
-    );
+  const key = z.uuid().safeParse(req.params.key);
+  if (!key.success) return verificationPage(res, 404);
+  try {
+    const row = await db.quizAttempt.findUnique({
+      where: { id: key.data, completedAt: { not: null } },
+      select: fields,
+    });
+    if (!row) return verificationPage(res, 404);
+    return verificationPage(res, 200, certificate(row));
+  } catch (error) {
+    console.error('Certificate verification failed', error.code || error.name);
+    return verificationPage(res, 503);
+  }
 }

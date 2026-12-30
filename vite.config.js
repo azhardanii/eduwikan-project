@@ -22,6 +22,7 @@ export default defineConfig(({ mode }) => ({
   base: mode !== 'pages' ? '/' : '/eduwikan-project/',
   server: {
     proxy: {
+      '/verifikasi': 'http://localhost:3000',
       '/api': 'http://localhost:3000',
       '/privacy-policy': 'http://localhost:3000',
       '/terms-of-service': 'http://localhost:3000',

@@ -1,3 +1,4 @@
+import jsQR from 'jsqr';
 import { readFileSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import assert from 'node:assert/strict';
@@ -412,11 +413,46 @@ export async function quizBrowser(base, users) {
       3072,
     );
     await image.screenshot({ path: '/tmp/edu-quiz-cert.png' });
+    const publicUrl = await page.getByRole('link', { name: 'Verifikasi sertifikat' }).getAttribute('href');
+    const guest = await browser.newPage({ viewport: { width: 390, height: 844 }, javaScriptEnabled: false });
     for (const type of ['PDF', 'PNG']) {
       const download = page.waitForEvent('download');
       await page.getByRole('button', { name: 'Unduh ' + type }).click();
-      assert.equal(await (await download).failure(), null);
+      const file = await download;
+      assert.equal(await file.failure(), null);
+      const bytes = readFileSync(await file.path());
+      // jsPDF embeds the original JPEG stream in the downloaded PDF.
+      const start = type === 'PDF' ? bytes.indexOf(Buffer.from([255, 216, 255])) : 0;
+      assert.ok(start >= 0);
+      const raster =
+        type === 'PDF' ? bytes.subarray(start, bytes.indexOf(Buffer.from([255, 217]), start) + 2) : bytes;
+      const rgba = await page.evaluate(
+        async (src) => {
+          const img = new Image();
+          img.src = src;
+          await img.decode();
+          const canvas = document.createElement('canvas');
+          canvas.width = canvas.height = 400;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 2365, 1440, 400, 400, 0, 0, 400, 400);
+          return Array.from(ctx.getImageData(0, 0, 400, 400).data);
+        },
+        'data:image/' + (type === 'PDF' ? 'jpeg' : 'png') + ';base64,' + raster.toString('base64'),
+      );
+      const decoded = jsQR(new Uint8ClampedArray(rgba), 400, 400);
+      assert.equal(decoded?.data, publicUrl);
+      assert.equal((await guest.goto(decoded.data)).status(), 200);
+      await guest.getByRole('heading', { name: 'Sertifikat terverifikasi' }).waitFor();
+      assert.equal(await guest.locator('dd').first().innerText(), 'Anggota');
+      console.log(type + ' QR scan OK');
     }
+    await guest.screenshot({ path: '/tmp/edu-verified.png', fullPage: true });
+    await page.getByRole('button', { name: 'Lihat sertifikat' }).first().click();
+    const previous = await page.getByRole('link', { name: 'Verifikasi sertifikat' }).getAttribute('href');
+    assert.notEqual(previous, publicUrl);
+    await guest.goto(previous);
+    assert.equal(await guest.locator('dd').first().innerText(), 'Dewi');
+    await guest.close();
     console.log('Quiz browser OK');
   } finally {
     await browser.close();

@@ -1,5 +1,5 @@
-import {Loading} from '../Loading'
-import {track} from '../pending'
+import { Loading } from '../Loading';
+import { track } from '../pending';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../session';
 import { linkProps } from '../../router';
@@ -11,12 +11,13 @@ const primary = 'rounded-xl bg-ew-navy px-5 py-3 font-bold text-white disabled:o
 const secondary = 'rounded-xl border border-ew-line px-4 py-3 font-semibold disabled:opacity-50';
 const panel = 'space-y-4 rounded-2xl border border-ew-line bg-white p-4 sm:p-6';
 function Certificate({ data }) {
+  const verificationUrl = new URL('/verifikasi/' + data.id, location.origin).href;
   const [canvas, setCanvas] = useState();
   const [error, setError] = useState('');
   useEffect(() => {
     let active = true;
     import('./certificate')
-      .then((m) => m.drawCertificate(data))
+      .then((m) => m.drawCertificate(data, verificationUrl))
       .then((c) => {
         if (active) setCanvas(c);
       })
@@ -24,7 +25,7 @@ function Certificate({ data }) {
     return () => {
       active = false;
     };
-  }, [data]);
+  }, [data, verificationUrl]);
   const preview = useMemo(() => canvas?.toDataURL(), [canvas]);
   async function download(type) {
     try {
@@ -62,11 +63,14 @@ function Certificate({ data }) {
             key={t}
             disabled={!canvas}
             className={t === 'PDF' ? primary : secondary}
-            onClick={() => track(()=>download(t))}
+            onClick={() => track(() => download(t))}
           >
             Unduh {t}
           </button>
         ))}
+        <a className={secondary} href={verificationUrl} target="_blank" rel="noopener noreferrer">
+          Verifikasi sertifikat
+        </a>
       </div>
     </div>
   );
@@ -242,7 +246,7 @@ export function Quiz({ item }) {
         </p>
         {message}
         <button className={primary} disabled={!name.trim() || busy} onClick={start}>
-          {busy?<Loading>Memulai…</Loading>:"Mulai kuis"}
+          {busy ? <Loading>Memulai…</Loading> : 'Mulai kuis'}
         </button>
       </section>
     );
@@ -295,7 +299,7 @@ export function Quiz({ item }) {
         </button>
         {remaining === 0 || (index === questions.length - 1 && !left) ? (
           <button className={primary} disabled={busy} onClick={finish}>
-            {busy?<Loading>Menghitung skor…</Loading>:"Kumpulkan"}
+            {busy ? <Loading>Menghitung skor…</Loading> : 'Kumpulkan'}
           </button>
         ) : (
           <button

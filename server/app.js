@@ -73,7 +73,8 @@ app.get('/api/reader', (_req, res) => {
     });
   </script>`);
 });
-app.get('/api/certificates/:key', verify);
+// Keep QR codes printed on existing certificates working.
+app.get(['/verifikasi/:key', '/verifikasi', '/api/certificates/:key'], verify);
 app.get('/api/health', async (req, res) => {
   await db.profile.findFirst({ select: { lastSeen: true } });
   res.json({ ok: true });

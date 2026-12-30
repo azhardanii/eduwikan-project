@@ -323,6 +323,12 @@ try {
     undefined,
   );
   const attempt = await request(startPath, 'member', 200, 'POST', { name: 'Dewi' });
+  const verifyUrl = base + '/verifikasi/' + attempt.id;
+  for (const url of [verifyUrl, base + '/verifikasi/not-valid', base + '/verifikasi/' + randomUUID()]) {
+    const res = await real(url);
+    assert.equal(res.status, 404);
+    assert.match(await res.text(), /Sertifikat tidak ditemukan/);
+  }
   assert.equal(attempt.questions.length, 20);
   const answers = attempt.questions.map((q, i) => {
     assert.equal(q.correct, undefined);
@@ -333,6 +339,42 @@ try {
   await request(finishPath, 'admin', 403, 'POST', { answers });
   const result = await request(finishPath, 'member', 200, 'POST', { answers, score: 100 });
   assert.equal(result.certificate.skor, 75);
+  const verification = await real(verifyUrl);
+  assert.equal(verification.status, 200);
+  assert.match(verification.headers.get('content-type'), /text\/html/);
+  assert.match(verification.headers.get('x-robots-tag'), /noindex/);
+  const html = await verification.text();
+  for (const text of ['Sertifikat terverifikasi', result.certificate.no, 'Dewi', '75 / 100', 'Kuis Excel']) {
+    assert.ok(html.includes(text));
+  }
+  assert.ok(!html.includes(member.email));
+  assert.ok(!html.includes(member.id));
+  const issued = [];
+  for (const [userId, materialId] of [
+    [users.admin, 'quiz-excel'],
+    [users.admin, 'quiz-career'],
+  ]) {
+    const cert = await db.quizAttempt.create({
+      data: {
+        userId,
+        materialId,
+        name: '<b>Peserta</b>',
+        title: materialId,
+        subject: materialId,
+        total: 1,
+        questions: [],
+        score: 100,
+        correct: 1,
+        completedAt: new Date(),
+      },
+    });
+    issued.push(cert.id);
+    const body = await (await real(base + '/verifikasi/' + cert.id)).text();
+    assert.ok(body.includes('&#60;b&#62;Peserta&#60;/b&#62;') && body.includes(materialId));
+    assert.ok(!body.includes(result.certificate.no));
+  }
+  assert.equal(new Set([attempt.id, ...issued]).size, 3);
+  await db.quizAttempt.deleteMany({ where: { id: { in: issued } } });
   await request(finishPath, 'member', 200, 'POST', { answers });
   assert.equal((await request('certificates', 'member')).length, 1);
   assert.deepEqual(await request('certificates', 'admin'), []);

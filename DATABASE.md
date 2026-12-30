@@ -69,7 +69,7 @@ Di **File Akses → Materi Interaktif**, pilih **Pakai template** untuk membuat 
 
 **Kuis Bersertifikat** memakai empat pilihan dan satu kunci per soal. Kosongkan jumlah soal untuk memakai seluruh bank soal dan kosongkan durasi untuk kuis tanpa batas waktu. Migrasi 202612300001_quiz menambahkan Kuis Excel satu kali tanpa mengubah isi produk yang sudah dijual. Tautkan kuis ke produk yang diinginkan lewat **Produk & Harga**.
 
-Server menghitung persentase jawaban benar dan membulatkannya ke bilangan bulat terdekat. Setiap penyelesaian tersimpan di QuizAttempt beserta data penerbitan sertifikat. Halaman **Sertifikat Saya** membuat ulang PNG dan PDF dari data ini. Simpan juga versi aset sertifikat di repositori saat mencadangkan aplikasi. QR mengarah ke alamat publik /api/certificates/{id} pada domain tempat sertifikat diunduh. Pertahankan akses ke alamat itu jika berganti domain.
+Server menghitung persentase jawaban benar dan membulatkannya ke bilangan bulat terdekat. Setiap penyelesaian tersimpan di QuizAttempt beserta data penerbitan sertifikat. Halaman **Sertifikat Saya** membuat ulang PNG dan PDF dari data ini. Simpan juga versi aset sertifikat di repositori saat mencadangkan aplikasi. QR mengarah ke alamat publik /verifikasi/{id} (QR lama di /api/certificates/{id} tetap aktif) pada domain tempat sertifikat diunduh. Pertahankan akses ke alamat itu jika berganti domain.
 
 ## Backup dan pemulihan
 
