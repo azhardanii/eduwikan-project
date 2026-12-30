@@ -422,6 +422,11 @@ export default async function (base, users) {
       for (const path of paths) {
         await page.goto(base + path);
         await page.waitForTimeout(350);
+        const size = page.viewportSize();
+        await page.setViewportSize({ width: 320, height: 700 });
+        const extra = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+        assert.ok(extra <= 0, path + ' overflows a 320px phone by ' + extra);
+        await page.setViewportSize(size);
         if (path === '/admin/access') {
           page.setDefaultTimeout(7000);
           await capture('access-mobile');

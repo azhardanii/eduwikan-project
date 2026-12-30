@@ -38,7 +38,7 @@ export function AccountPage() {
   return (
     <>
       <PageTitle title="My Account" subtitle="Atur profil, keamanan akun, dan cek status aksesmu di sini." />
-      <div className="grid gap-5 lg:grid-cols-[1fr_2fr]">
+      <div className="grid gap-5 max-lg:grid-cols-[minmax(0,1fr)] lg:grid-cols-[1fr_2fr]">
         <Card className="p-6 text-center">
           <div className="relative mx-auto h-24 w-24">
             <Avatar member={member} className="h-24 w-24 text-3xl" />
@@ -46,14 +46,14 @@ export function AccountPage() {
               type="button"
               onClick={() => fileRef.current?.click()}
               aria-label="Ganti foto profil"
-              className="absolute -bottom-1 -right-1 flex h-9 w-9 items-center justify-center rounded-full border-2 border-white bg-ew-yellow text-ew-ink"
+              className="absolute -bottom-1 -right-1 flex h-11 w-11 items-center justify-center rounded-full border-2 border-white bg-ew-yellow text-ew-ink"
             >
               <Camera className="h-4 w-4" />
             </button>
             <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" onChange={onPhoto} className="hidden" />
           </div>
           <p className="mt-4 text-lg font-bold text-ew-ink">{member.name}</p>
-          <p className="text-ew-muted">{member.email}</p>
+          <p className="break-words text-ew-muted">{member.email}</p>
           <div className="mt-3 flex justify-center gap-2">
             <Tag>Member</Tag>
             <Tag tone="green">{owned.length} produk</Tag>
@@ -63,9 +63,9 @@ export function AccountPage() {
 
         <div className="space-y-5">
           <Card className="p-6">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-x-4">
               <h2 className="text-lg font-bold text-ew-ink">Produk Kamu</h2>
-              <a {...linkProps('/dashboard/produk')} className="text-[15px] font-semibold text-ew-ink hover:underline">Riwayat pembayaran</a>
+              <a {...linkProps('/dashboard/produk')} className="inline-flex items-center text-[15px] font-semibold text-ew-ink hover:underline">Riwayat pembayaran</a>
             </div>
             <div className="mt-4 grid gap-3 md:grid-cols-3">
               {products.map((p) => {
@@ -144,8 +144,8 @@ export function AccountPage() {
               <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white shadow-sm">
                 <GoogleIcon className="h-5 w-5" />
               </span>
-              <div>
-                <p className="font-semibold text-ew-ink">Login pakai Google · {member.email}</p>
+              <div className="min-w-0">
+                <p className="break-words font-semibold text-ew-ink">Login pakai Google · {member.email}</p>
                 <p className="text-sm text-ew-muted">
                   Akunmu nggak pakai password. Keamanannya (password, verifikasi 2 langkah) diatur langsung dari akun Google kamu.
                 </p>

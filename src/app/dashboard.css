@@ -601,3 +601,26 @@
 .dashboard main[aria-busy='true'] .studio {
   cursor: progress;
 }
+
+/* Touch screens: iPhones zoom into inputs below 16px, and thumbs need 44px targets */
+@media (max-width: 1023px) {
+  .dashboard :is(input, select, textarea):not([type='checkbox'], [type='radio']) {
+    font-size: 16px;
+  }
+  .dashboard :is(button, select, summary, a.flex, a.inline-flex) {
+    min-height: 44px;
+  }
+  .dashboard button[aria-label] {
+    min-width: 44px;
+  }
+  .dashboard button[aria-label]:not(.flex, .inline-flex, .grid) > svg:only-child {
+    margin-inline: auto;
+  }
+  .dashboard label:has(> input:is([type='checkbox'], [type='radio'])) {
+    min-height: 44px;
+  }
+}
+/* Long text inside a grid must wrap or truncate instead of widening the page */
+.dashboard main .grid > * {
+  min-width: 0;
+}

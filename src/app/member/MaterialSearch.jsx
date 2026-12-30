@@ -57,7 +57,7 @@ export function MaterialSearch() {
             setOpen(true);
           }}
           placeholder="Cari materi belajar"
-          className="min-w-0 flex-1 bg-transparent text-sm text-ew-ink outline-none placeholder:text-ew-muted"
+          className="-my-2.5 min-w-0 flex-1 bg-transparent py-2.5 text-sm text-ew-ink outline-none placeholder:text-ew-muted"
         />
         {query ? (
           <button
@@ -66,6 +66,7 @@ export function MaterialSearch() {
               input.current.focus();
             }}
             aria-label="Hapus pencarian"
+            className="-my-2.5 -mr-3.5 grid w-11 place-items-center"
           >
             <X size={16} />
           </button>

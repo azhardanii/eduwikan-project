@@ -191,7 +191,7 @@ export function MemberApp({ path, search, onLogout, data, setData }) {
           onToggle={toggleSidebar}
         />
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="sticky top-0 z-30 flex h-[72px] items-center justify-between gap-3 border-b border-ew-line bg-white px-3 sm:px-8">
+          <header className="sticky top-0 z-30 flex h-[72px] items-center gap-3 border-b border-ew-line bg-white px-3 sm:px-8">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
@@ -202,7 +202,7 @@ export function MemberApp({ path, search, onLogout, data, setData }) {
             </button>
             {!sidebarShown && <OpenSidebar onClick={toggleSidebar} />}
             <MaterialSearch />
-            <a {...linkProps('/dashboard/account')} className="flex items-center gap-3">
+            <a {...linkProps('/dashboard/account')} className="ml-auto flex shrink-0 items-center gap-3">
               <span className="hidden text-right sm:block">
                 <span className="block max-w-[180px] truncate text-sm font-bold leading-tight text-ew-ink">
                   {member.name}
@@ -239,7 +239,7 @@ export function MemberApp({ path, search, onLogout, data, setData }) {
                         key={to}
                         {...linkProps(to)}
                         aria-current={to === active ? 'page' : undefined}
-                        className={`rounded-lg px-3 py-2 text-sm font-semibold ${to === active ? 'bg-ew-navy text-white' : 'border border-ew-line bg-white hover:bg-ew-navy-soft'}`}
+                        className={`inline-flex items-center rounded-lg px-3 py-2 text-sm font-semibold ${to === active ? 'bg-ew-navy text-white' : 'border border-ew-line bg-white hover:bg-ew-navy-soft'}`}
                       >
                         {title}
                       </a>

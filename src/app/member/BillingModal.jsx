@@ -411,7 +411,7 @@ export function BillingModal({ product, onClose }) {
             type="button"
             onClick={onClose}
             aria-label="Tutup pembayaran"
-            className="rounded-full border border-ew-line p-2 hover:bg-ew-bg"
+            className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-ew-line hover:bg-ew-bg"
           >
             <X size={18} />
           </button>

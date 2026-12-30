@@ -81,7 +81,7 @@ export function LoginPage({ onBackHome, onLoginSuccess, onSeeProducts, buyProduc
           <button
             type="button"
             onClick={onBackHome}
-            className="inline-flex items-center gap-1.5 text-sm font-semibold text-ew-muted transition-colors hover:text-ew-ink"
+            className="min-h-11 inline-flex items-center gap-1.5 text-sm font-semibold text-ew-muted transition-colors hover:text-ew-ink"
           >
             <ArrowLeft className="h-4 w-4" /> Beranda
           </button>
@@ -156,7 +156,7 @@ export function LoginPage({ onBackHome, onLoginSuccess, onSeeProducts, buyProduc
             <button
               type="button"
               onClick={onSeeProducts}
-              className="inline-flex items-center gap-1 font-bold text-ew-ink hover:underline"
+              className="min-h-11 inline-flex items-center gap-1 font-bold text-ew-ink hover:underline"
             >
               <ShoppingBag className="h-3.5 w-3.5" /> Lihat produk
             </button>

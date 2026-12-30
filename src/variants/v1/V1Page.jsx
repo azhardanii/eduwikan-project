@@ -713,10 +713,10 @@ function FaqSection() {
           <div className="mt-8 rounded-3xl bg-ew-bg p-6">
             <p className="font-bold text-ew-ink">Pertanyaanmu belum kejawab?</p>
             <p className="mt-1 text-sm text-ew-muted">Kirim aja ke kami, nanti dibalas secepatnya.</p>
-            <a href={`https://wa.me/${ADMIN_WHATSAPP}`} target="_blank" rel="noopener noreferrer" className="mt-4 flex items-center gap-2 text-sm font-semibold text-ew-ink hover:underline">
+            <a href={`https://wa.me/${ADMIN_WHATSAPP}`} target="_blank" rel="noopener noreferrer" className="mt-2 flex min-h-11 items-center gap-2 text-sm font-semibold text-ew-ink hover:underline">
               <MessageSquareText className="h-4 w-4" /> WhatsApp {WHATSAPP_DISPLAY}
             </a>
-            <a href={`mailto:${CONTACT_EMAIL}`} className="mt-2 flex items-center gap-2 text-sm font-semibold text-ew-ink hover:underline">
+            <a href={`mailto:${CONTACT_EMAIL}`} className="flex min-h-11 items-center gap-2 text-sm font-semibold text-ew-ink hover:underline">
               <Mail className="h-4 w-4" /> {CONTACT_EMAIL}
             </a>
           </div>
@@ -784,28 +784,28 @@ function Footer({ onOpenLogin }) {
         </div>
         <div>
           <p className="font-bold">Navigasi</p>
-          <ul className="mt-4 space-y-2.5 text-white/70">
+          <ul className="mt-3 text-white/70 md:mt-4 md:space-y-2.5">
             {NAV_LINKS.map((l) => (
               <li key={l.href}>
-                <a href={l.href} className="hover:text-ew-yellow">{l.label}</a>
+                <a href={l.href} className="flex items-center hover:text-ew-yellow max-md:min-h-11">{l.label}</a>
               </li>
             ))}
           </ul>
         </div>
         <div>
           <p className="font-bold">Kontak</p>
-          <ul className="mt-4 space-y-2.5 text-white/70">
-            <li><a href={`mailto:${CONTACT_EMAIL}`} className="flex items-center gap-2.5 hover:text-ew-yellow"><Mail className="h-4 w-4" />{CONTACT_EMAIL}</a></li>
-            <li><a href={`https://wa.me/${ADMIN_WHATSAPP}`} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2.5 hover:text-ew-yellow"><MessageSquareText className="h-4 w-4" />WhatsApp {WHATSAPP_DISPLAY}</a></li>
-            <li><a href={INSTAGRAM_URL} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2.5 hover:text-ew-yellow"><Instagram className="h-4 w-4" />@eduwikan.id</a></li>
-            <li><a href={TIKTOK_URL} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2.5 hover:text-ew-yellow"><Sparkles className="h-4 w-4" />TikTok @eduwikan.id</a></li>
+          <ul className="mt-3 text-white/70 md:mt-4 md:space-y-2.5">
+            <li><a href={`mailto:${CONTACT_EMAIL}`} className="flex items-center gap-2.5 hover:text-ew-yellow max-md:min-h-11"><Mail className="h-4 w-4" />{CONTACT_EMAIL}</a></li>
+            <li><a href={`https://wa.me/${ADMIN_WHATSAPP}`} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2.5 hover:text-ew-yellow max-md:min-h-11"><MessageSquareText className="h-4 w-4" />WhatsApp {WHATSAPP_DISPLAY}</a></li>
+            <li><a href={INSTAGRAM_URL} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2.5 hover:text-ew-yellow max-md:min-h-11"><Instagram className="h-4 w-4" />@eduwikan.id</a></li>
+            <li><a href={TIKTOK_URL} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2.5 hover:text-ew-yellow max-md:min-h-11"><Sparkles className="h-4 w-4" />TikTok @eduwikan.id</a></li>
             <li className="pt-1">
-              <button type="button" onClick={onOpenLogin} className="flex items-center gap-2.5 hover:text-ew-yellow">
+              <button type="button" onClick={onOpenLogin} className="flex items-center gap-2.5 hover:text-ew-yellow max-md:min-h-11">
                 <UserRound className="h-4 w-4" />Login Member
               </button>
             </li>
             <li>
-              <button type="button" onClick={onOpenLogin} className="flex items-center gap-2.5 hover:text-ew-yellow">
+              <button type="button" onClick={onOpenLogin} className="flex items-center gap-2.5 hover:text-ew-yellow max-md:min-h-11">
                 <HandCoins className="h-4 w-4" />Jadi Affiliate
               </button>
             </li>

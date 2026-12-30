@@ -130,7 +130,7 @@ function Library({ catalog = false }) {
                   ) : (
                     <a
                       {...linkProps(to)}
-                      className="rounded-lg bg-ew-navy-soft px-3 py-2 text-sm font-bold text-ew-navy"
+                      className="inline-flex items-center rounded-lg bg-ew-navy-soft px-3 py-2 text-sm font-bold text-ew-navy"
                     >
                       Lihat isi
                     </a>

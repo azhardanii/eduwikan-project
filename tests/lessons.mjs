@@ -2,12 +2,24 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { createServer } from 'vite';
 import { parseOutline } from '../server/outlines.js';
+import { INTERVIEW_QUESTIONS } from '../server/questions.js';
 
 const filler = 'Penjelasan rumus dengan contoh dari laporan penjualan harian. '.repeat(6);
 const names = {
   'Rumus dasar': ['SUM', 'AVERAGE', 'COUNT'],
   'Rumus logika': ['Nested IF', 'IF', 'AND & OR'],
   'Rumus pencarian': ['VLOOKUP', 'XLOOKUP', 'INDEX'],
+};
+
+const application = {
+  id: 'a1',
+  company: 'PT Contoh Sejahtera Nusantara',
+  position: 'Staff Administrasi Keuangan',
+  source: 'LinkedIn',
+  status: 'Interview',
+  appliedAt: '2026-12-01',
+  interviewAt: '2026-12-20T09:00',
+  notes: 'Bawa portofolio',
 };
 
 /** Renders a lesson with the same template code that the admin editor uses. */
@@ -189,6 +201,27 @@ export async function lessonScreens(page, base, users, capture) {
   assert.ok((await mobile.locator('.edu-done').first().boundingBox()).height >= 44);
   assert.ok((await mobile.locator('html').evaluate((el) => el.scrollWidth - innerWidth)) <= 0);
   await capture('lesson-390');
+  const career = (route) =>
+    route.fulfill({
+      json: {
+        ...state,
+        questions: INTERVIEW_QUESTIONS,
+        owned: state.products.map((p) => p.id),
+        state: { ...saved, applications: [application] },
+      },
+    });
+  await page.route('**/api/member', career);
+  await page.setViewportSize({ width: 320, height: 700 });
+  for (const path of ['career', 'interview', 'interview/questions', 'tracker', 'checklist', 'account', 'p/career']) {
+    await page.goto(base + '/dashboard/' + path);
+    await page.locator('main h1').waitFor();
+    const extra = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    assert.ok(extra <= 0, path + ' overflows a 320px phone by ' + extra);
+  }
+  await page.goto(base + '/dashboard/tracker');
+  await page.getByRole('listitem').filter({ hasText: application.company }).getByRole('button', { name: /^Edit/ }).waitFor();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.unroute('**/api/member', career);
   await page.unroute('**/api/member', member);
   await page.unroute('**/api/outlines', outline);
   await page.unroute('**/api/files/*', file);

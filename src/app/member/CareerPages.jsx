@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import {
   ArrowRight,
   BookOpen,
@@ -115,7 +115,7 @@ export function CareerSummaryPage() {
         <Card className="p-6">
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-bold text-ew-ink">Continue Your Preparation</h2>
-            <a {...linkProps('/dashboard/interview/questions')} className="text-[15px] font-semibold text-ew-ink hover:underline">Semua pertanyaan</a>
+            <a {...linkProps('/dashboard/interview/questions')} className="inline-flex shrink-0 items-center text-[15px] font-semibold text-ew-ink hover:underline">Semua pertanyaan</a>
           </div>
           <ul className="mt-3 divide-y divide-ew-line">
             {continueItems.map((c) => (
@@ -135,7 +135,7 @@ export function CareerSummaryPage() {
         <Card className="p-6">
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-bold text-ew-ink">Jadwal Interview</h2>
-            <a {...linkProps('/dashboard/tracker')} className="text-[15px] font-semibold text-ew-ink hover:underline">Tracker</a>
+            <a {...linkProps('/dashboard/tracker')} className="inline-flex shrink-0 items-center text-[15px] font-semibold text-ew-ink hover:underline">Tracker</a>
           </div>
           <div className="mt-4 space-y-3">
             {interviews.length === 0 && <p className="text-sm text-ew-muted">Belum ada jadwal interview.</p>}
@@ -513,7 +513,41 @@ export function TrackerPage() {
         </select>
       </div>
 
-      <Card className="overflow-x-auto">
+      {/* A phone shows each application as a block, because the table needs 900px. */}
+      <ul className="space-y-3 lg:hidden">
+        {rows.map((a) => (
+          <li key={a.id} className="rounded-2xl border border-ew-line bg-white p-4">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="break-words font-semibold text-ew-ink">{a.company}</p>
+                <p className="break-words text-sm text-ew-muted">{a.position}</p>
+              </div>
+              <span className="shrink-0"><Tag tone={STATUS_TONE[a.status]}>{a.status}</Tag></span>
+            </div>
+            <dl className="mt-3 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm">
+              {[
+                ['Tgl apply', formatDate(a.appliedAt)],
+                ['Sumber', a.source],
+                ['Interview', a.interviewAt && formatDateTime(a.interviewAt)],
+                ['Catatan', a.notes],
+              ].filter(([, value]) => value).map(([label, value]) => (
+                <Fragment key={label}>
+                  <dt className="text-ew-muted">{label}</dt>
+                  <dd className="break-words text-ew-ink">{value}</dd>
+                </Fragment>
+              ))}
+            </dl>
+            <div className="mt-3 flex gap-2">
+              <button type="button" onClick={() => setEditing(a)} aria-label={`Edit ${a.company}`} className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl border border-ew-line text-sm font-semibold"><Pencil className="h-4 w-4" /> Edit</button>
+              <button type="button" onClick={() => setDeleting(a)} aria-label={`Hapus ${a.company}`} className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl border border-ew-line text-sm font-semibold text-rose-700"><Trash2 className="h-4 w-4" /> Hapus</button>
+            </div>
+          </li>
+        ))}
+        {rows.length === 0 && (
+          <li className="rounded-2xl border border-ew-line bg-white px-4 py-10 text-center text-ew-muted">Belum ada lamaran yang cocok.</li>
+        )}
+      </ul>
+      <Card className="relative hidden overflow-x-auto lg:block">
         <table className="w-full min-w-[900px] text-left text-[15px]">
           <thead className="bg-ew-bg text-xs font-semibold uppercase tracking-wide text-ew-muted">
             <tr>
@@ -588,9 +622,9 @@ export function ChecklistPage() {
     <>
       <PageTitle title="Career Checklist" subtitle="Centang satu-satu, progress-nya otomatis kesimpan di akunmu." />
       <section className="rounded-2xl bg-ew-navy p-5 text-white">
-        <div className="mb-3 flex justify-between font-semibold">
+        <div className="mb-3 flex justify-between gap-3 font-semibold">
           <span>Career Preparation Checklist</span>
-          <span className="text-ew-yellow">{done}/{all.length} · {pct}%</span>
+          <span className="shrink-0 whitespace-nowrap text-ew-yellow">{done}/{all.length} · {pct}%</span>
         </div>
         <ProgressBar value={pct} dark />
       </section>
