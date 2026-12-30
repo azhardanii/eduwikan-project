@@ -226,8 +226,17 @@ try {
   assert.deepEqual((await request('admin', 'admin')).paymentIssues, ['Aktifkan mode pembayaran produksi.']);
   await request('checkout', 'member', 503, 'POST', { productId: 'career' });
   process.env.MAYAR_SANDBOX = 'false';
-  assert.equal(admin.access.length, 16);
+  assert.equal(admin.access.length, 17);
   assert.equal(admin.users.length, 2);
+  const lessonId = randomUUID();
+  await request('admin/access/lesson', 'admin', 200, 'PUT', {
+    type: 'interactive',
+    title: 'Rumus Excel',
+    page: { fileId: lessonId, size: 500, name: 'index.html' },
+  });
+  await request('files/' + lessonId, 'member', 403);
+  await request('files/' + lessonId, 'admin', 503);
+  await request('admin/access/lesson', 'admin', 200, 'DELETE');
   const fileId = randomUUID();
   await request('admin/access/pdf1', 'admin', 200, 'PUT', {
     type: 'pdf',
@@ -249,13 +258,15 @@ try {
     short: 'Dokumen',
     title: 'Berkas belajar',
     price: 42000,
-    accessIds: ['pdf1', 'career-tools'],
+    accessIds: ['pdf1', 'career-tools', 'quiz-excel'],
   };
   await request('admin/products/live', 'member', 403, 'PUT', product);
   await request('admin/products/live', 'admin', 200, 'PUT', product);
   const catalog = await request('member', 'member');
   assert.deepEqual(catalog.products.find((p) => p.id === 'live').accessIds, product.accessIds);
   assert.equal(catalog.access.find((a) => a.id === 'pdf1').pdf.fileId, undefined);
+  const startPath = 'quizzes/quiz-excel/start';
+  await request(startPath, 'member', 403, 'POST', { name: 'Dewi' });
   const methods = (await request('payment-methods', 'member')).map((m) => m.id);
   assert.equal(methods[0], 'qris');
   assert.ok(methods.includes('va/bri') && methods.includes('ewallet/dana'));
@@ -305,6 +316,28 @@ try {
   assert.equal((await request('member', 'member')).questions.length, 32);
   await request('checkout', 'member', 409, 'POST', body);
   assert.equal(await db.order.count(), 1);
+  const bank = admin.access.find((a) => a.id === 'quiz-excel').questions;
+  assert.equal(bank.length, 30);
+  assert.equal(
+    (await request('member', 'member')).access.find((a) => a.id === 'quiz-excel').questions,
+    undefined,
+  );
+  const attempt = await request(startPath, 'member', 200, 'POST', { name: 'Dewi' });
+  assert.equal(attempt.questions.length, 20);
+  const answers = attempt.questions.map((q, i) => {
+    assert.equal(q.correct, undefined);
+    const source = bank.find((b) => b.s === q.s);
+    return q.o.indexOf(source.o[i < 15 ? 0 : 1]);
+  });
+  const finishPath = 'quizzes/' + attempt.id + '/finish';
+  await request(finishPath, 'admin', 403, 'POST', { answers });
+  const result = await request(finishPath, 'member', 200, 'POST', { answers, score: 100 });
+  assert.equal(result.certificate.skor, 75);
+  await request(finishPath, 'member', 200, 'POST', { answers });
+  assert.equal((await request('certificates', 'member')).length, 1);
+  assert.deepEqual(await request('certificates', 'admin'), []);
+  assert.match(await (await real(base + '/api/certificates/' + attempt.id)).text(), /Dewi/);
+  if (process.env.BROWSER_TEST === '1') await (await import('./browser.mjs')).quizBrowser(base, users);
   const legacy = await db.order.create({
     data: {
       userId: member.id,

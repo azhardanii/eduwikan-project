@@ -43,11 +43,11 @@ export async function api(path, method = 'GET', data) {
   if (!session) throw Error('Silakan masuk kembali.');
   const headers = { Authorization: 'Bearer ' + session.access_token };
   const file = data instanceof Blob;
-  if (data) headers['Content-Type'] = file ? 'application/pdf' : 'application/json';
+  if (data) headers['Content-Type'] = file ? data.type || 'application/pdf' : 'application/json';
   const res = await fetch('/api' + path, { method, headers, body: file ? data : JSON.stringify(data) });
   if (!res.ok) {
     const message = (await res.json().catch(() => null))?.error;
     throw Error(message || 'Permintaan gagal. Coba lagi.');
   }
-  return res.headers.get('content-type')?.includes('application/pdf') ? res.blob() : res.json();
+  return ['application/pdf', 'application/octet-stream'].includes(res.headers.get('content-type')?.split(';')[0]) ? res.blob() : res.json();
 }

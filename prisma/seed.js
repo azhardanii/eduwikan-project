@@ -5,7 +5,7 @@ const db = new PrismaClient();
 try {
   await db.$transaction(async (tx) => {
     // Only bootstrap an empty catalog. Never restore deleted items on redeploy.
-    if (await tx.product.count() || await tx.material.count()) return;
+    if (await tx.product.count() || await tx.material.count({ where: { id: { not: 'quiz-excel' } } })) return;
     for (const { id, type, title, description, builtIn = false, ...content } of SEED_ACCESS) {
       await tx.material.create({ data: { id, type, title, description, builtIn, content } });
     }

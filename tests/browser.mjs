@@ -108,8 +108,9 @@ export default async function (base, users) {
       const url = 'https://youtu.be/abcdefghijk';
       data.owned = ['live'];
       data.access.find((item) => item.id === 'pdf1').pdf = { fileId: 'fixture', name: 'Modul.pdf' };
-      data.products.find((p) => p.id === 'live').accessIds.push('course', 'template');
+      data.products.find((p) => p.id === 'live').accessIds.push('course', 'template', 'lesson');
       data.access.push(
+        { id: 'lesson', type: 'interactive', title: 'Rumus Excel', page: { fileId: 'lesson' } },
         { id: 'course', type: 'video', title: 'Kursus', videos: [{ id: 'intro', title: 'Intro', url }] },
         { id: 'template', type: 'template', title: 'Contoh', tutorial: { kind: 'video', url } },
       );
@@ -119,6 +120,17 @@ export default async function (base, users) {
     await page.getByText('Excel · Sheets', { exact: true }).waitFor();
     await page.getByText('Video Course · 1 video', { exact: true }).waitFor();
     assert.match(await page.locator('a[href$="/akses/pdf1"] span.text-ew-muted').innerText(), /^PDF$/);
+    await page.route('**/api/files/lesson', (route) =>
+      route.fulfill({
+        contentType: 'application/octet-stream',
+        body: '<html><body><button onclick="this.textContent=123">Tes</button></body></html>',
+      }),
+    );
+    await page.getByRole('link', { name: 'Rumus Excel Materi Interaktif' }).click();
+    const lesson = page.frameLocator('iframe[title="Rumus Excel"]');
+    await lesson.getByText('Tes', { exact: true }).click({ timeout: 5000 });
+    await lesson.getByText('123').waitFor();
+    assert.equal(await lesson.locator('body').evaluate(() => window.origin), 'null');
     const fixture = await browser.newPage();
     await fixture.setContent('<p style="break-after:page">Halaman pertama</p><p>Halaman kedua</p>');
     const pdf = await fixture.pdf();
@@ -200,6 +212,33 @@ export default async function (base, users) {
       for (const path of paths) {
         await page.goto(base + path);
         await page.waitForTimeout(350);
+        if (path === '/admin/access') {
+          page.setDefaultTimeout(7000);
+          await page.getByRole('button', { name: 'Tambah File Akses' }).click();
+          await page.getByRole('button', { name: /Kuis Bersertifikat/ }).click();
+          await page.getByPlaceholder('Kuis Akuntansi').fill('Kuis Matematika');
+          for (let i = 0; i < 2; i++) {
+            if (i) await page.getByRole('button', { name: /Tambah soal/ }).click();
+            await page.getByPlaceholder('Tulis pertanyaan').fill('Berapa 1 + ' + i + '?');
+            for (let n = 1; n <= 4; n++) await page.getByPlaceholder('Pilihan ' + n).fill(String(n));
+            await page.getByLabel('Kunci jawaban ' + (i + 1)).check();
+          }
+          const saved = page.waitForResponse(
+            (r) => r.url().includes('/api/admin/access/') && r.request().method() === 'PUT',
+          );
+          await page.getByRole('button', { name: 'Simpan', exact: true }).click();
+          const response = await saved;
+          assert.equal(response.status(), 200);
+          assert.deepEqual(
+            response
+              .request()
+              .postDataJSON()
+              .questions.map((q) => q.correct),
+            [0, 1],
+          );
+          await page.getByText('Kuis Matematika', { exact: true }).waitFor();
+          console.log('Quiz admin OK');
+        }
         if (path === '/admin') {
           await capture('admin-mobile');
           await page.setViewportSize({ width: 1300, height: 900 });
@@ -212,6 +251,55 @@ export default async function (base, users) {
         assert.deepEqual(errors, []);
       }
     }
+  } finally {
+    await browser.close();
+  }
+}
+
+export async function quizBrowser(base, users) {
+  const browser = await chromium.launch({ channel: 'chrome', headless: true });
+  try {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    page.setDefaultTimeout(8000);
+    page.on('pageerror', (e) => console.error(e));
+    await page.addInitScript(
+      (id) =>
+        localStorage.setItem(
+          'sb-auth-auth-token',
+          JSON.stringify({
+            access_token: 'member',
+            refresh_token: 'fixture',
+            expires_at: Date.now() / 1000 + 3600,
+            user: { id },
+          }),
+        ),
+      users.member,
+    );
+    await page.goto(base + '/dashboard/akses/quiz-excel');
+    await page.getByRole('button', { name: 'Mulai kuis' }).click();
+    await page.locator('.quiz-sheet table').waitFor();
+    for (let i = 0; i < 20; i++) {
+      await page.getByRole('radio').first().check();
+      await page.getByRole('button', { name: i === 19 ? 'Kumpulkan' : 'Selanjutnya', exact: true }).click();
+    }
+    await page.getByRole('link', { name: 'Sertifikat Saya', exact: true }).last().click();
+    await page.getByRole('button', { name: 'Lihat sertifikat' }).first().click();
+    const image = page.locator('img[alt^="Sertifikat "]');
+    await image.waitFor();
+    assert.equal(
+      await image.evaluate(async (i) => {
+        await i.decode();
+        return i.naturalWidth;
+      }),
+      3072,
+    );
+    await image.screenshot({ path: '/tmp/edu-quiz-cert.png' });
+    for (const type of ['PDF', 'PNG']) {
+      const download = page.waitForEvent('download');
+      await page.getByRole('button', { name: 'Unduh ' + type }).click();
+      assert.equal(await (await download).failure(), null);
+    }
+    console.log('Quiz browser OK');
   } finally {
     await browser.close();
   }

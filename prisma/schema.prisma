@@ -28,17 +28,18 @@ enum AffiliateStatus {
 }
 
 model Profile {
+  quizzes    QuizAttempt[]
   /// Supabase Auth user UUID. Provision only after verifying the session.
-  id         String       @id @db.Uuid
-  email      String       @unique
+  id         String        @id @db.Uuid
+  email      String        @unique
   name       String
   mobile     String?
-  role       Role         @default(MEMBER)
-  active     Boolean      @default(true)
-  createdAt  DateTime     @default(now()) @db.Timestamptz
-  state      Json         @default("{}")
+  role       Role          @default(MEMBER)
+  active     Boolean       @default(true)
+  createdAt  DateTime      @default(now()) @db.Timestamptz
+  state      Json          @default("{}")
   photo      String?
-  lastSeen   DateTime?    @db.Timestamptz
+  lastSeen   DateTime?     @db.Timestamptz
   orders     Order[]
   grants     Enrollment[]
   affiliate  Affiliate?
@@ -158,4 +159,23 @@ model Activity {
   createdAt DateTime @default(now()) @db.Timestamptz
 
   @@index([createdAt])
+}
+
+model QuizAttempt {
+  id          String    @id @default(uuid()) @db.Uuid
+  number      Int       @unique @default(autoincrement())
+  userId      String    @db.Uuid
+  user        Profile   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  materialId  String
+  title       String
+  subject     String
+  name        String
+  questions   Json
+  total       Int
+  expiresAt   DateTime? @db.Timestamptz
+  completedAt DateTime? @db.Timestamptz
+  correct     Int?
+  score       Int?
+
+  @@index([userId, completedAt])
 }

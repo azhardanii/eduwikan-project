@@ -1,5 +1,7 @@
+import { newQuestion, QuizEditor } from './QuizEditor';
 import { useMemo, useRef, useState } from 'react';
 import {
+  Award,
   AlertTriangle,
   ArrowDown,
   ArrowUp,
@@ -19,13 +21,13 @@ import {
 import { formatRupiah } from '../../data/appData';
 import { ACCESS_TYPES, accessMeta } from '../../data/catalog';
 import { googleCopyUrl, isGoogleFileUrl, youtubeId } from '../catalogStore';
-import { MAX_PDF_BYTES, formatBytes, savePdf } from '../pdfStore';
+import { MAX_PDF_BYTES, formatBytes, saveFile } from '../pdfStore';
 import { Tag } from '../shared';
 import { useAdmin } from './adminStore';
 import { ConfirmModal, IconBtn, Modal, Panel, SearchBox, Title, YellowBtn, inputCls } from './AdminPages';
 
-const TYPE_ICON = { video: PlayCircle, pdf: FileText, template: FileSpreadsheet, career: Briefcase };
-const TYPE_TONE = { video: 'red', pdf: 'blue', template: 'green', career: 'purple' };
+const TYPE_ICON = { quiz: Award, interactive: FileText, video: PlayCircle, pdf: FileText, template: FileSpreadsheet, career: Briefcase };
+const TYPE_TONE = { quiz: 'green', interactive: 'blue', video: 'red', pdf: 'blue', template: 'green', career: 'purple' };
 const uid = (prefix) => `${prefix}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
 /** Things an access item still needs before members can use it. */
@@ -290,8 +292,8 @@ export function ProductsPage() {
  * File Akses
  * ========================================================================= */
 
-/** Pick a PDF; keeps the File in form state until Simpan. */
-function PdfInput({ current, pending, onPick, label = 'File PDF' }) {
+/** Pick a document; keeps the File in form state until Simpan. */
+function DocumentInput({ current, pending, onPick, page = false, label = page ? 'File materi' : 'File PDF' }) {
   const ref = useRef(null);
   const [error, setError] = useState('');
   const shown = pending ? { name: pending.name, size: pending.size } : current;
@@ -305,27 +307,28 @@ function PdfInput({ current, pending, onPick, label = 'File PDF' }) {
       >
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-rose-50 text-rose-600">{shown ? <FileText className="h-5 w-5" /> : <Upload className="h-5 w-5" />}</span>
         <span className="min-w-0">
-          <span className="block truncate font-semibold text-ew-ink">{shown ? shown.name : 'Pilih file PDF'}</span>
+          <span className="block truncate font-semibold text-ew-ink">{shown ? shown.name : page ? 'Pilih file materi' : 'Pilih file PDF'}</span>
           <span className="text-sm text-ew-muted">{shown ? `${formatBytes(shown.size)} · klik untuk ganti` : `Maksimal ${formatBytes(MAX_PDF_BYTES)}`}</span>
         </span>
       </button>
       <input
         ref={ref}
         type="file"
-        accept="application/pdf"
+        accept={page ? '.html,.htm,text/html' : 'application/pdf'}
         className="hidden"
         onChange={(e) => {
           const file = e.target.files?.[0];
           e.target.value = '';
           if (!file) return;
-          if (file.type !== 'application/pdf') return setError('File-nya harus PDF.');
+          if (page && !/\.html?$/i.test(file.name)) return setError('Pilih file .html atau .htm.');
+          if (!page && file.type !== 'application/pdf') return setError('File-nya harus PDF.');
           if (file.size > MAX_PDF_BYTES) return setError(`Ukurannya kebesaran (maks ${formatBytes(MAX_PDF_BYTES)}).`);
           setError('');
           onPick(file);
         }}
       />
       {error && <p className="mt-1.5 text-xs font-medium text-rose-600">{error}</p>}
-      <p className="mt-1.5 text-xs text-ew-muted">Isinya tampil langsung di dashboard member, tanpa perlu download.</p>
+      <p className="mt-1.5 text-xs text-ew-muted">{page ? 'Unggah satu file .html dengan aset tertanam atau tautan lengkap.' : 'Isinya tampil langsung di dashboard member, tanpa perlu download.'}</p>
     </div>
   );
 }
@@ -338,6 +341,8 @@ function LinkStatus({ ok, okText, badText }) {
 
 const TYPE_CHOICES = [
   ['video', PlayCircle, 'Video Course', 'Kumpulan video YouTube (Unlisted) yang ditonton berurutan.'],
+  ['quiz', Award, 'Kuis Bersertifikat', 'Tambahkan soal dan kunci jawaban. Skor dan sertifikat dibuat otomatis.'],
+  ['interactive', FileText, 'Materi Interaktif', 'Member langsung membuka halaman yang kamu buat.'],
   ['pdf', FileText, 'PDF', 'Upload PDF, isinya tampil langsung di dashboard member.'],
   ['template', FileSpreadsheet, 'Template Sheet', 'Link Google Sheets yang otomatis dibuat salinan, plus tutorial PDF atau video.'],
 ];
@@ -346,6 +351,7 @@ const blankAccess = (type) => ({
   type,
   title: '',
   description: '',
+  ...(type === 'quiz' && { questions: [newQuestion()], minutes: 0, count: 0, subject: '' }),
   ...(type === 'video' && { videos: [{ id: uid('v'), title: '', url: '' }] }),
   ...(type === 'pdf' && { pdf: null }),
   ...(type === 'template' && { sheetUrl: '', tutorial: { kind: 'none', url: '', pdf: null } }),
@@ -353,7 +359,7 @@ const blankAccess = (type) => ({
 
 function AccessModal({ initial, onSave, onClose }) {
   const [form, setForm] = useState(initial);
-  const [pendingPdf, setPendingPdf] = useState(null);
+  const [pendingFile, setPendingFile] = useState(null);
   const [pendingTutorialPdf, setPendingTutorialPdf] = useState(null);
   const [saving, setSaving] = useState(false);
   const [typeChosen, setTypeChosen] = useState(Boolean(initial?.type));
@@ -370,12 +376,20 @@ function AccessModal({ initial, onSave, onClose }) {
     setSaving(true);
     try {
       const next = { ...form };
-      if (next.type === 'pdf' && pendingPdf) {
-        next.pdf = await savePdf(pendingPdf);
+      if (next.type === "quiz") {
+        const index = next.questions.findIndex(q => !q.s.trim() || q.o.some(o => !o.trim()) || new Set(q.o.map(o => o.trim())).size !== 4);
+        if (index >= 0) throw Error("Lengkapi soal " + (index + 1) + " dengan empat pilihan berbeda.");
+      }
+      if (next.type === 'interactive') {
+        if (pendingFile) next.page = await saveFile(new File([pendingFile], pendingFile.name, { type: 'text/html' }));
+        if (!next.page) throw Error('Pilih file materi dulu.');
+      }
+      if (next.type === 'pdf' && pendingFile) {
+        next.pdf = await saveFile(pendingFile);
       }
       if (next.type === 'template') {
         if (next.tutorial.kind === 'pdf' && pendingTutorialPdf) {
-          next.tutorial = { ...next.tutorial, pdf: await savePdf(pendingTutorialPdf) };
+          next.tutorial = { ...next.tutorial, pdf: await saveFile(pendingTutorialPdf) };
         }
       }
       if (next.type === 'video') next.videos = next.videos.filter((v) => v.title.trim() || v.url.trim());
@@ -424,7 +438,7 @@ function AccessModal({ initial, onSave, onClose }) {
     >
       <form id="access-form" onSubmit={submit} className="space-y-4">
         <label className="block text-sm font-semibold text-ew-ink">Judul
-          <input required value={form.title} onChange={set('title')} placeholder={form.type === 'video' ? 'Video Excel Rumus dari 0' : form.type === 'pdf' ? 'Modul Excel' : 'Template Rekap Absensi'} className={`${inputCls} mt-1.5`} />
+          <input required value={form.title} onChange={set('title')} placeholder={form.type === 'quiz' ? 'Kuis Akuntansi' : form.type === 'interactive' ? 'Ratusan Rumus Excel' : form.type === 'video' ? 'Video Excel Rumus dari 0' : form.type === 'pdf' ? 'Modul Excel' : 'Template Rekap Absensi'} className={`${inputCls} mt-1.5`} />
         </label>
         <label className="block text-sm font-semibold text-ew-ink">Deskripsi singkat
           <textarea rows={2} value={form.description} onChange={set('description')} className={`${inputCls} mt-1.5`} />
@@ -457,7 +471,9 @@ function AccessModal({ initial, onSave, onClose }) {
           </div>
         )}
 
-        {form.type === 'pdf' && <PdfInput current={form.pdf} pending={pendingPdf} onPick={setPendingPdf} />}
+        {form.type === 'quiz' && <QuizEditor form={form} setForm={setForm} />}
+        {form.type === 'interactive' && <DocumentInput page current={form.page} pending={pendingFile} onPick={setPendingFile} />}
+        {form.type === 'pdf' && <DocumentInput current={form.pdf} pending={pendingFile} onPick={setPendingFile} />}
 
         {form.type === 'template' && (
           <>
@@ -485,7 +501,7 @@ function AccessModal({ initial, onSave, onClose }) {
                 </div>
               )}
               {form.tutorial.kind === 'pdf' && (
-                <div className="mt-3"><PdfInput label="PDF tutorial" current={form.tutorial.pdf} pending={pendingTutorialPdf} onPick={setPendingTutorialPdf} /></div>
+                <div className="mt-3"><DocumentInput label="PDF tutorial" current={form.tutorial.pdf} pending={pendingTutorialPdf} onPick={setPendingTutorialPdf} /></div>
               )}
             </fieldset>
           </>
@@ -514,7 +530,7 @@ export function AccessPage() {
     <>
       <Title
         title="File Akses"
-        subtitle="Isi yang dibuka member: Video Course, PDF, dan Template Sheet. Pasang ke produk lewat menu Produk & Harga."
+        subtitle="Buat materi atau kuis di sini, lalu tautkan ke produk lewat menu Produk & Harga."
         action={<YellowBtn onClick={() => setEditing('new')}><Plus className="h-4 w-4" /> Tambah File Akses</YellowBtn>}
       />
       {incomplete > 0 && (
@@ -541,7 +557,7 @@ export function AccessPage() {
                   <p className="text-lg font-semibold text-ew-ink">{a.title}</p>
                   <div className="mt-1.5 flex flex-wrap gap-1.5">
                     <Tag tone={TYPE_TONE[a.type]}>{ACCESS_TYPES[a.type].label}</Tag>
-                    {a.type !== 'career' && <Tag>{accessMeta(a)}</Tag>}
+                    {a.type !== 'career' && a.type !== 'interactive' && <Tag>{accessMeta(a)}</Tag>}
                     {missing.length > 0 ? missing.map((m) => <Tag key={m} tone="red">{m}</Tag>) : a.type !== 'career' && <Tag tone="green"><Check className="mr-0.5 inline h-3 w-3" />Lengkap</Tag>}
                   </div>
                   <p className="mt-1.5 text-sm text-ew-muted">

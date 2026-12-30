@@ -13,12 +13,18 @@ async function files() {
   return storage.from(bucket);
 }
 export async function upload(req, res) {
-  check(Buffer.isBuffer(req.body) && req.body.subarray(0, 5).toString() === '%PDF-', 400, 'PDF tidak valid');
+  const page = req.is('text/html');
+  check(Buffer.isBuffer(req.body), 400, 'Berkas tidak valid');
+  if (page) {
+    check(/<html(?:\s|>)/i.test(req.body.toString('utf8')), 400, 'Pilih dokumen HTML lengkap.');
+  } else {
+    check(req.body.subarray(0, 5).toString() === '%PDF-', 400, 'PDF tidak valid');
+  }
   const fileId = randomUUID();
   const { error } = await (
     await files()
-  ).upload(fileId + '.pdf', req.body, { contentType: 'application/pdf', upsert: false });
-  check(!error, 502, 'Gagal mengunggah PDF ke bucket privat');
+  ).upload(fileId + (page ? '.html' : '.pdf'), req.body, { contentType: page ? 'text/html' : 'application/pdf', upsert: false });
+  check(!error, 502, 'Gagal mengunggah berkas ke bucket privat');
   res.json({ fileId });
 }
 export async function download(req, res) {
@@ -28,14 +34,16 @@ export async function download(req, res) {
     where: {
       ...(req.user.role !== 'ADMIN' && { products: { some: grant } }),
       OR: [
+        ['page', 'fileId'],
         ['pdf', 'fileId'],
         ['tutorial', 'pdf', 'fileId'],
       ].map((path) => ({ content: { path, equals: fileId } })),
     },
   });
   check(item);
-  const { data, error } = await (await files()).download(fileId + '.pdf');
+  const page = item.type === 'interactive';
+  const { data, error } = await (await files()).download(fileId + (page ? '.html' : '.pdf'));
   check(data && !error, 404, 'Berkas tidak ditemukan');
   await audit(db, req.user.id, 'download', 'Membuka ' + item.title);
-  res.type('application/pdf').send(Buffer.from(await data.arrayBuffer()));
+  res.type(page ? 'application/octet-stream' : 'application/pdf').send(Buffer.from(await data.arrayBuffer()));
 }

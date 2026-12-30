@@ -1,4 +1,5 @@
 import { useEffect, useRef, useMemo, useState } from 'react';
+import { Certificates } from './Quiz';
 import { Menu } from 'lucide-react';
 import { linkProps, navigate } from '../../router';
 import { api } from '../session';
@@ -20,6 +21,7 @@ function resolve(segments, search) {
   const [, a, b] = segments; // segments[0] === 'dashboard'
   const params = new URLSearchParams(search);
   if (!a) return { page: <BerandaPage />, active: '/dashboard' };
+  if (a === 'sertifikat') return { page: <Certificates />, active: '/dashboard/sertifikat' };
   if (a === 'produk') return { page: <ProdukPage />, active: '/dashboard/produk' };
   if (a === 'kelas-interaktif')
     return { page: <KelasInteraktifPage />, active: '/dashboard/kelas-interaktif' };

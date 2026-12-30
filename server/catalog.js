@@ -1,3 +1,4 @@
+import { quizSchema } from './quiz.js';
 import { z } from 'zod';
 import { db, id, title, check, admins, audit } from './common.js';
 const file = z.object({ fileId: z.uuid(), name: title, size: z.number().int().positive() }).nullable();
@@ -21,7 +22,9 @@ const product = z.object({
   accessIds: z.array(id).max(300),
 });
 const material = z.discriminatedUnion('type', [
+  quizSchema,
   z.object({ type: z.literal('video'), videos: z.array(z.object({ id, title, url: video })).max(500) }),
+  z.object({ type: z.literal('interactive'), page: file.unwrap() }),
   z.object({ type: z.literal('pdf'), pdf: file }),
   z.object({
     type: z.literal('template'),
@@ -34,7 +37,9 @@ const material = z.discriminatedUnion('type', [
 ]);
 export function complete(m) {
   const c = m.content;
+  if (m.type === 'quiz') return !!c.questions?.length;
   if (m.type === 'career') return m.builtIn;
+  if (m.type === 'interactive') return !!c.page?.fileId;
   if (m.type === 'pdf') return !!c.pdf?.fileId;
   if (m.type === 'video') return !!c.videos?.length && c.videos.every((v) => v.url);
   return (
@@ -69,6 +74,10 @@ export async function change(req, res) {
         if (deleting) await tx.material.delete({ where: { id: key, builtIn: false } });
         else {
           const { type, ...content } = material.parse(body);
+          if (type === 'quiz') {
+            check(content.count <= content.questions.length, 400, 'Jumlah soal melebihi bank soal.');
+            check(content.questions.every(q => new Set(q.o).size === 4), 400, 'Pilihan jawaban harus berbeda.');
+          }
           const row = {
             type,
             title: title.parse(body.title),

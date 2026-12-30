@@ -1,3 +1,4 @@
+import { startQuiz, finishQuiz, certificates, verify } from './quiz.js';
 import express from 'express';
 import { resolve } from 'node:path';
 import helmet from 'helmet';
@@ -16,7 +17,7 @@ app.use(
       directives: {
         'connect-src': ["'self'", ...(url ? [url] : [])],
         'img-src': ["'self'", 'data:', 'blob:', 'https:'],
-        'frame-src': ['https://www.youtube.com', 'https://www.youtube-nocookie.com'],
+        'frame-src': ["'self'", 'https://www.youtube.com', 'https://www.youtube-nocookie.com'],
         'worker-src': ["'self'", 'blob:'],
         'script-src': ["'self'", "'wasm-unsafe-eval'"],
         'upgrade-insecure-requests': process.env.NODE_ENV === 'production' ? [] : null,
@@ -28,6 +29,27 @@ app.use('/api', (_req, res, next) => {
   res.set('Cache-Control', 'private, no-store');
   next();
 });
+// Only the isolated reader may run inline scripts in uploaded lessons.
+app.get('/api/reader', (_req, res) => {
+  res.set('Content-Security-Policy', [
+    "sandbox allow-scripts allow-downloads allow-popups",
+    "frame-ancestors 'self'", "default-src 'none'", "script-src 'unsafe-inline'",
+    "style-src 'unsafe-inline' https:", "img-src data: blob: https:",
+    "font-src data: https:", "media-src data: blob: https:",
+    "frame-src https://www.youtube.com https://www.youtube-nocookie.com",
+    "form-action 'none'", "base-uri 'none'",
+  ].join('; '));
+  res.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.send(`<!doctype html><meta charset="utf-8"><script>
+    window.addEventListener('message', event => {
+      if (event.source !== parent || event.origin !== location.origin || typeof event.data !== 'string') return;
+      document.open();
+      document.write(event.data);
+      document.close();
+    });
+  </script>`);
+});
+app.get('/api/certificates/:key', verify);
 app.get('/api/health', async (req, res) => {
   await db.profile.findFirst({ select: { lastSeen: true } });
   res.json({ ok: true });
@@ -55,13 +77,16 @@ app.get('/api/products', async (req, res) => {
 });
 app.post('/api/mayar/webhook', express.json({ limit: '128kb' }), webhook);
 app.use('/api', rateLimit({ windowMs: 60000, limit: 150 }), authenticate);
-app.post('/api/admin/files', admin, express.raw({ type: 'application/pdf', limit: '25mb' }), upload);
+app.post('/api/admin/files', admin, express.raw({ type: ['application/pdf', 'text/html'], limit: '25mb' }), upload);
 app.get('/api/files/:key', download);
 app.use('/api', express.json({ limit: '3mb' }));
 app.post('/api/login', async (req, res) => {
   await audit(db, req.user.id, 'login', 'Login Google');
   res.json({ ok: true });
 });
+app.post('/api/quizzes/:key/start', startQuiz);
+app.post('/api/quizzes/:key/finish', finishQuiz);
+app.get('/api/certificates', certificates);
 app.get('/api/member', dashboard);
 app.get('/api/payment-methods', async (_req, res) => {
   check(enabled(), 503, 'Pembayaran belum dibuka.');

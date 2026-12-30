@@ -1,5 +1,8 @@
-import { useState } from 'react';
+import { Quiz } from './Quiz';
+import { api } from '../session';
+import { useEffect, useState } from 'react';
 import {
+  Award,
   ArrowRight,
   Briefcase,
   CheckCircle2,
@@ -19,6 +22,8 @@ import { BackLink, Card, LockedBanner, LockedPanel } from './ui';
 
 export const ACCESS_ICON = {
   video: PlayCircle,
+  quiz: Award,
+  interactive: FileText,
   pdf: FileText,
   template: FileSpreadsheet,
   career: Briefcase,
@@ -27,6 +32,7 @@ export const ACCESS_ICON = {
 export const accessPath = (item) => (item.type === 'career' ? '/dashboard/career' : `/dashboard/akses/${item.id}`);
 
 function cardLabel(item) {
+  if (item.type === 'interactive') return ACCESS_TYPES.interactive.label;
   if (item.type === 'pdf') return 'PDF';
   if (item.type === 'template') return 'Excel · Sheets';
   return `${ACCESS_TYPES[item.type].label} · ${accessMeta(item)}`;
@@ -230,6 +236,36 @@ function TemplateView({ item }) {
   );
 }
 
+function InteractiveViewer({ fileId, title }) {
+  const [html, setHtml] = useState(null);
+  useEffect(() => {
+    let active = true;
+    api('/files/' + fileId)
+      .then((blob) => blob.text())
+      .then((text) => { if (active) setHtml(text); })
+      .catch(() => { if (active) setHtml(''); });
+    return () => { active = false; };
+  }, [fileId]);
+
+  if (html === null) return <p>Memuat materi…</p>;
+  if (!html) return <NotReady text="Materi gagal dibuka. Coba muat ulang halaman." />;
+  return (
+    <iframe
+      title={title}
+      sandbox="allow-scripts allow-downloads allow-popups"
+      allowFullScreen
+      src="/api/reader"
+      className="h-[85dvh] w-full rounded-xl bg-white"
+      onLoad={(event) => {
+        const frame = event.currentTarget;
+        if (frame.dataset.sent) return;
+        frame.dataset.sent = 'true';
+        frame.contentWindow.postMessage(html, '*');
+      }}
+    />
+  );
+}
+
 export function AccessViewerPage({ accessId }) {
   const { products, access, unlocked, owned } = useMember();
   const item = access.find((a) => a.id === accessId);
@@ -255,6 +291,8 @@ export function AccessViewerPage({ accessId }) {
       </div>
       {!allowed && (parent ? <LockedPanel product={parent} /> : <NotReady text="Akses ini belum dimasukkan ke produk mana pun." />)}
       {allowed && item.type === 'video' && <VideoCourse item={item} />}
+      {allowed && item.type === 'quiz' && <Quiz item={item} />}
+      {allowed && item.type === 'interactive' && <InteractiveViewer key={item.page.fileId} fileId={item.page.fileId} title={item.title} />}
       {allowed && item.type === 'pdf' && <PdfViewer pdf={item.pdf} />}
       {allowed && item.type === 'template' && <TemplateView item={item} />}
     </>

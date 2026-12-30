@@ -36,6 +36,7 @@ export async function dashboard(req, res) {
     ? await db.material.findMany({ orderBy: { title: 'asc' } })
     : [...new Map(products.flatMap((p) => p.materials.map((r) => [r.materialId, r.material]))).values()];
   const access = materials.map(({ content, ...item }) => {
+    if (!admin && item.type === 'quiz') return { ...item, count: content.count || content.questions.length, minutes: content.minutes };
     if (admin || unlocked.has(item.id)) return { ...item, ...content };
     return {
       ...item,

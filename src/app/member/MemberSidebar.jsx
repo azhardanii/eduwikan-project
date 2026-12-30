@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  Award,
   ChevronDown,
   Folder,
   FolderOpen,
@@ -157,6 +158,7 @@ export function MemberSidebar({ activeTo, showAdminLink, onLogout, mobileOpen, o
         {!products.length && <p className="px-3 py-2 text-sm text-white/70">Belum ada materi.</p>}
         <h2 className="mb-1 mt-6 px-3 text-xs font-semibold text-white/55">Akun</h2>
         {link('/dashboard/affiliate', 'Affiliate', HandCoins)}
+        {link('/dashboard/sertifikat', 'Sertifikat Saya', Award)}
         {link('/dashboard/account', 'Profil saya', UserRound)}
       </nav>
       <div className="border-t border-white/10 px-4 py-3">

@@ -10,6 +10,8 @@
 
 export const ACCESS_TYPES = {
   video: { label: 'Video Course', short: 'Video' },
+  quiz: { label: 'Kuis Bersertifikat', short: 'Kuis' },
+  interactive: { label: 'Materi Interaktif', short: 'Materi' },
   pdf: { label: 'PDF', short: 'PDF' },
   template: { label: 'Template Sheet', short: 'Template' },
   career: { label: 'Career Tools', short: 'Bawaan' },
@@ -104,6 +106,8 @@ export const SEED_PRODUCTS = [
 /** Short label for an access item's size, e.g. "4 video", "PDF", "Template + tutorial". */
 export function accessMeta(item) {
   if (item.type === 'video') return `${item.videos.length} video`;
+  if (item.type === 'quiz') return (item.count || item.questions?.length) + ' soal';
+  if (item.type === 'interactive') return 'Materi Interaktif';
   if (item.type === 'pdf') return item.pdf ? 'PDF' : 'PDF · belum diunggah';
   if (item.type === 'template') return item.tutorial?.kind && item.tutorial.kind !== 'none' ? 'Template + tutorial' : 'Template';
   return 'Fitur bawaan';
