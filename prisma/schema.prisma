@@ -50,6 +50,7 @@ model Profile {
 
 model Product {
   id           String            @id
+  slug         String?           @unique
   position     Int
   short        String
   emoji        String

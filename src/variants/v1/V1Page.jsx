@@ -27,7 +27,7 @@ import {
   Video,
   X,
 } from 'lucide-react';
-import { navigate } from '../../router';
+import { linkProps, navigate } from '../../router';
 import { Reveal } from '../../components/Reveal';
 import {
   CONTACT_EMAIL,
@@ -65,18 +65,25 @@ function Eyebrow({ children, light = false }) {
 
 /* ------------------------------------------------------------------ */
 
-function Navbar({ onOpenLogin }) {
+/** Landing sections are on the home page, so product pages link there first. */
+const sectionLink = (href, home) => (home ? linkProps(home + href) : { href });
+
+// Members go straight to the payment popup. Everyone else signs in first and then lands there.
+export const buyProduct = (product) =>
+  navigate(product.available ? '/login?buy=' + encodeURIComponent(product.id) : '/dashboard/p/' + product.id);
+
+export function Navbar({ onOpenLogin, home = '' }) {
   const [open, setOpen] = useState(false);
   return (
     <header className="fixed inset-x-0 top-3 z-50 px-3 sm:top-4 sm:px-6">
       <nav className="mx-auto flex max-w-[1280px] items-center justify-between rounded-[28px] border border-white/10 bg-[#13315f]/80 px-4 py-2.5 shadow-lg backdrop-blur-xl sm:px-5">
-        <a href="#beranda" aria-label="Eduwikan beranda">
+        <a {...(home ? linkProps(home) : { href: '#beranda' })} aria-label="Eduwikan beranda">
           <BrandLogo size="h-9 w-9 sm:h-10 sm:w-10" />
         </a>
         <ul className="hidden items-center gap-8 text-[15px] font-medium text-white/85 lg:flex">
           {NAV_LINKS.map((l) => (
             <li key={l.href}>
-              <a href={l.href} className="transition-colors hover:text-ew-yellow">
+              <a {...sectionLink(l.href, home)} className="transition-colors hover:text-ew-yellow">
                 {l.label}
               </a>
             </li>
@@ -91,7 +98,7 @@ function Navbar({ onOpenLogin }) {
             Login
           </button>
           <a
-            href="#produk"
+            {...sectionLink('#produk', home)}
             className="rounded-full bg-ew-yellow px-5 py-2.5 text-[15px] font-bold text-ew-ink transition-colors hover:bg-ew-yellow-hover"
           >
             Mulai Sekarang
@@ -112,8 +119,8 @@ function Navbar({ onOpenLogin }) {
           {NAV_LINKS.map((l) => (
             <a
               key={l.href}
-              href={l.href}
-              onClick={() => setOpen(false)}
+              {...sectionLink(l.href, home)}
+              onClickCapture={() => setOpen(false)}
               className="block rounded-xl px-3 py-3 font-medium text-white/90 hover:bg-white/10"
             >
               {l.label}
@@ -128,8 +135,8 @@ function Navbar({ onOpenLogin }) {
               Login
             </button>
             <a
-              href="#produk"
-              onClick={() => setOpen(false)}
+              {...sectionLink('#produk', home)}
+              onClickCapture={() => setOpen(false)}
               className="rounded-full bg-ew-yellow py-3 text-center font-bold text-ew-ink"
             >
               Mulai Sekarang
@@ -247,7 +254,7 @@ function Marquee() {
 
 /* ------------------------------------------------------------------ */
 
-function ServerProducts({ onCheckout }) {
+function ProductsSection() {
   const [products, setProducts] = useState(null);
   useEffect(() => {
     const controller = new AbortController();
@@ -267,12 +274,10 @@ function ServerProducts({ onCheckout }) {
       {products === null ? 'Memuat produk…' : 'Katalog belum bisa dimuat. Coba muat ulang halaman.'}
     </p>
   );
-  return <ProductList products={products} onCheckout={onCheckout} />;
+  return <ProductList products={products} />;
 }
 
-const ProductsSection = ServerProducts;
-
-function ProductList({ products, onCheckout }) {
+function ProductList({ products }) {
   const styles = [
     { card: 'bg-ew-navy text-white', brand: 'text-ew-yellow', muted: 'text-white/70', icon: 'bg-ew-yellow text-ew-ink', check: 'text-ew-yellow', btn: 'bg-ew-yellow text-ew-ink hover:bg-ew-yellow-hover', sub: 'text-white/55' },
     { card: 'border border-ew-line bg-ew-bg text-ew-ink', brand: 'text-ew-muted', muted: 'text-ew-muted', icon: 'bg-ew-navy text-ew-yellow', check: 'text-ew-ink', btn: 'bg-ew-navy text-white hover:bg-ew-navy-deep', sub: 'text-ew-muted' },
@@ -328,11 +333,18 @@ function ProductList({ products, onCheckout }) {
                     </p>
                     <button
                       type="button"
-                      onClick={() => p.available?onCheckout(p):navigate('/dashboard/p/'+p.id)}
+                      onClick={() => buyProduct(p)}
                       className={`mt-5 flex w-full items-center justify-center gap-2 rounded-2xl py-3.5 text-base font-bold transition-colors ${s.btn}`}
                     >
                       <ShoppingBag className="h-5 w-5" /> {p.available?'Mulai Sekarang':'Lihat di dashboard'}
                     </button>
+                    <a
+                      {...linkProps('/' + p.slug)}
+                      aria-label={'Lihat detail ' + p.title}
+                      className="mt-2 flex min-h-11 items-center justify-center font-semibold underline underline-offset-4"
+                    >
+                      Lihat detail
+                    </a>
                   </div>
                 </article>
               </Reveal>
@@ -771,7 +783,7 @@ function CtaSection() {
   );
 }
 
-function Footer({ onOpenLogin }) {
+export function Footer({ onOpenLogin, home = '' }) {
   return (
     <footer className="relative overflow-hidden bg-ew-navy-deep text-white">
       <div className="mx-auto grid max-w-[1216px] gap-10 px-5 pb-10 pt-14 sm:px-8 md:grid-cols-[1.6fr_0.7fr_0.9fr]">
@@ -787,7 +799,7 @@ function Footer({ onOpenLogin }) {
           <ul className="mt-3 text-white/70 md:mt-4 md:space-y-2.5">
             {NAV_LINKS.map((l) => (
               <li key={l.href}>
-                <a href={l.href} className="flex items-center hover:text-ew-yellow max-md:min-h-11">{l.label}</a>
+                <a {...sectionLink(l.href, home)} className="flex items-center hover:text-ew-yellow max-md:min-h-11">{l.label}</a>
               </li>
             ))}
           </ul>
@@ -827,19 +839,17 @@ function Footer({ onOpenLogin }) {
 /* ------------------------------------------------------------------ */
 
 export function V1Page({ onOpenLogin }) {
-  // Buying needs a Google account: logged-in members go straight to the billing
-  // popup on the dashboard, everyone else logs in first and then lands there.
-  const startCheckout = (product) => {
-    const id = encodeURIComponent(product.id);
-    navigate(`/login?buy=${id}`);
-  };
+  // The browser looks for #produk before this page is drawn.
+  useEffect(() => {
+    if (/^#[\w-]+$/.test(location.hash)) document.getElementById(location.hash.slice(1))?.scrollIntoView();
+  }, []);
   return (
     <div className="min-h-screen bg-white font-sans text-ew-ink">
       <Navbar onOpenLogin={onOpenLogin} />
       <main className="overflow-x-clip">
         <Hero />
         <Marquee />
-        <ProductsSection onCheckout={startCheckout} />
+        <ProductsSection />
         <ProblemSection />
         <FeaturesSection />
         <PreviewSection />

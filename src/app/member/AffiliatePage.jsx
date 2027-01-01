@@ -1,3 +1,4 @@
+import { siteOrigin } from '../../domains';
 import { useState } from 'react';
 import { Check, Clock, Copy, ExternalLink } from 'lucide-react';
 import { MAYAR_AFFILIATE_INVITE_URL, MAYAR_DASHBOARD_URL, generateReferralCode } from '../../data/appData';
@@ -196,7 +197,7 @@ function ApplyForm({ previous }) {
             />
           </label>
           <p id="code-help" className="!mt-2 break-all text-sm text-ew-muted">
-            Linkmu nanti: {location.host}/?reff={form.code || 'KODE'}
+            Linkmu nanti: {siteOrigin().replace(/^https?:\/\//, '')}/?reff={form.code || 'KODE'}
           </p>
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="block text-sm font-semibold text-ew-ink">
@@ -290,7 +291,9 @@ function Pending({ affiliate, products }) {
 function Approved({ affiliate, referrals, products }) {
   const { showToast } = useMember();
   const [copied, setCopied] = useState(false);
-  const link = location.origin + '/?reff=' + affiliate.code;
+  const [page, setPage] = useState('');
+  const pages = products.filter((p) => p.sellOnline && p.mayarActive);
+  const link = siteOrigin() + '/' + page + '?reff=' + affiliate.code;
   async function copy() {
     try {
       await navigator.clipboard.writeText(link);
@@ -305,10 +308,28 @@ function Approved({ affiliate, referrals, products }) {
       <section className="rounded-3xl bg-ew-navy p-6 text-white sm:p-8">
         <h2 className="text-2xl font-bold">Link referralmu aktif</h2>
         <p className="mt-2 max-w-xl text-[15px] leading-relaxed text-white/85">
-          Bagikan satu link ini untuk semua produk. Pembelian dalam 30 hari setelah link dibuka tercatat atas
+          Bagikan link semua produk, atau pilih satu produk agar orang langsung sampai di halamannya. Pembelian dalam 30 hari setelah link dibuka tercatat atas
           namamu, selama pembeli memakai browser yang sama dan tidak membuka link affiliate lain.
         </p>
-        <div className="mt-6 flex flex-col gap-3 rounded-2xl bg-white/10 p-3 sm:flex-row sm:items-center">
+        <label className="mt-6 block max-w-md text-[15px] font-semibold">
+          Link untuk
+          <select
+            value={page}
+            onChange={(e) => {
+              setPage(e.target.value);
+              setCopied(false);
+            }}
+            className="mt-1.5 min-h-11 w-full rounded-xl border border-ew-line bg-white px-3 py-2.5 text-base text-ew-ink"
+          >
+            <option value="">Semua produk</option>
+            {pages.map((p) => (
+              <option key={p.id} value={p.slug}>
+                {p.title}
+              </option>
+            ))}
+          </select>
+        </label>
+        <div className="mt-4 flex flex-col gap-3 rounded-2xl bg-white/10 p-3 sm:flex-row sm:items-center">
           <code className="min-w-0 flex-1 select-all break-all px-2 font-sans text-[15px] font-bold">
             {link}
           </code>

@@ -3,7 +3,6 @@ import { outlines } from './outlines.js';
 import { readProduct } from './mayarCatalog.js';
 import { startQuiz, finishQuiz, certificates, verify } from './quiz.js';
 import express from 'express';
-import { resolve } from 'node:path';
 import helmet from 'helmet';
 import { rateLimit } from 'express-rate-limit';
 import { z } from 'zod';
@@ -13,6 +12,7 @@ import { change, ready, withMaterials } from './catalog.js';
 import { dashboard, save } from './dashboard.js';
 import { enabled, checkout, webhook, reconcile, checkoutMethods, closeIncomplete } from './payments.js';
 import { download, upload } from './storage.js';
+import { domains, page } from './site.js';
 export const app = express();
 app.set('trust proxy', 1);
 app.use(
@@ -34,6 +34,7 @@ app.use(
     },
   }),
 );
+app.use(domains);
 app.use('/api', (_req, res, next) => {
   res.set('Cache-Control', 'private, no-store');
   next();
@@ -62,6 +63,8 @@ app.get('/api/products', async (req, res) => {
   res.json(
     rows.map(({ materials, mayarUrl, customFields, ...p }) => ({
       ...p,
+      slug: p.slug || p.id,
+      contents: materials.map(({ material: { title, type } }) => ({ title, type })),
       available: enabled() && ready({ ...p, materials }),
     })),
   );
@@ -126,5 +129,5 @@ app.use((err, req, res, next) => {
           : 'Permintaan gagal. Coba lagi nanti.',
   });
 });
-app.use(express.static('dist', { extensions: ['html'] }));
-app.get('/{*path}', (_req, res) => res.sendFile(resolve('dist/index.html')));
+app.use(express.static('dist', { extensions: ['html'], index: false }));
+app.get('/{*path}', page);

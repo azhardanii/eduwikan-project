@@ -3,6 +3,9 @@ import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { execFileSync } from 'node:child_process';
 import { createServer } from 'node:http';
+// BROWSER_PART=main, quiz or site runs one part, so the parts can run side by side.
+const browserPart = (name) =>
+  process.env.BROWSER_TEST === '1' && [undefined, '', name].includes(process.env.BROWSER_PART);
 const connection = new URL(process.env.TEST_DATABASE_URL);
 assert.equal(connection.hostname, '127.0.0.1');
 assert.equal(connection.searchParams.get('schema'), 'eduwikan');
@@ -465,6 +468,7 @@ try {
     price: 42000,
     accessIds: ['pdf1', 'career-tools', 'quiz-excel'],
   };
+  delete product.slug;
   await request('admin/products/live', 'member', 403, 'PUT', product);
   await request('admin/products/live', 'admin', 200, 'PUT', product);
   const catalog = await request('member', 'member');
@@ -486,10 +490,11 @@ try {
       assert.match((await real(base + icon)).headers.get('content-type'), /^image\//, icon);
     assert.match(html, /rel="icon"/);
   }
+  await (await import('./site.mjs')).siteFlow({ app, db, request, real, base, browse: browserPart('site') });
   const body = { productId: 'live', amount: 1, mobile: '08123456789', paymentMethod: 'va/bri' };
   await request('member', 'member', 400, 'PATCH', { mobile: 'invalid' });
   await request('member', 'member', 200, 'PATCH', { mobile: '0811111111' });
-  if (process.env.BROWSER_TEST === '1') await (await import('./browser.mjs')).default(base, users);
+  if (browserPart('main')) await (await import('./browser.mjs')).default(base, users);
   const first = await request('checkout', 'member', 200, 'POST', body);
   assert.equal(first.code, '001234567890123456');
   assert.equal(first.link, undefined);
@@ -590,7 +595,7 @@ try {
   assert.equal((await request('certificates', 'member')).length, 1);
   assert.deepEqual(await request('certificates', 'admin'), []);
   assert.match(await (await real(base + '/api/certificates/' + attempt.id)).text(), /Dewi/);
-  if (process.env.BROWSER_TEST === '1') await (await import('./browser.mjs')).quizBrowser(base, users);
+  if (browserPart('quiz')) await (await import('./browser.mjs')).quizBrowser(base, users);
   const legacy = await db.order.create({
     data: {
       userId: member.id,

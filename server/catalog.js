@@ -2,6 +2,7 @@ import { readProduct, syncedFields } from './mayarCatalog.js';
 import { assignPurchase, review } from './affiliates.js';
 import { quizSchema } from './quiz.js';
 import { z } from 'zod';
+import { reservedSlugs } from './site.js';
 import { db, id, title, check, admins, audit } from './common.js';
 const file = z.object({ fileId: z.uuid(), name: title, size: z.number().int().positive() }).nullable();
 const video = z
@@ -12,7 +13,10 @@ const video = z
   )
   .or(z.literal(''));
 const overrides = z.array(z.enum(['title', 'price', 'description'])).max(3).default([]);
+const slugify = (text) =>
+  text.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 60).replace(/^-+|-+$/g, '');
 const product = z.object({
+  slug: z.string().trim().toLowerCase().max(60).nullish(),
   title,
   short: title,
   emoji: z.string().max(40),
@@ -81,7 +85,21 @@ export async function change(req, res) {
             short: body.short?.trim() || source.title.split(/\s+/)[0],
             brand: body.brand?.trim() || 'Eduwikan',
           } : body);
-          const fields = { ...synced, ...manual, customFields };
+          const taken = (slug) =>
+            tx.product.findFirst({ where: { id: { not: key }, OR: [{ slug }, { id: slug }] }, select: { title: true } });
+          let { slug } = manual;
+          // Without its own address, a product opens at its id.
+          if (slug === key.toLowerCase()) slug = null;
+          else if (slug) {
+            check(/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug), 400, 'Alamat halaman hanya boleh huruf, angka, dan tanda hubung.');
+            check(!reservedSlugs.has(slug), 400, 'Alamat "' + slug + '" dipakai halaman lain di Eduwikan. Pilih alamat lain.');
+            const other = await taken(slug);
+            check(!other, 409, 'Alamat "' + slug + '" sudah dipakai produk ' + other?.title + '.');
+          } else if (!(await tx.product.count({ where: { id: key } }))) {
+            slug = slugify(manual.short);
+            if (reservedSlugs.has(slug) || (slug && (await taken(slug)))) slug = null;
+          }
+          const fields = { ...synced, ...manual, slug: slug === undefined ? undefined : slug || null, customFields };
           const links = accessIds.map((materialId, position) => ({ position, materialId }));
           await tx.product.upsert({
             where: { id: key },

@@ -1,3 +1,4 @@
+import { siteOrigin } from '../../domains';
 import { api } from '../session';
 import {LessonEditor,lessonSource} from './LessonEditor'
 import {lessonError} from './lessonDocument'
@@ -136,7 +137,7 @@ function AccessPicker({ value, onChange }) {
   );
 }
 
-const EMPTY_PRODUCT = { customFields: [], mayarUrl: '', title: '', short: '', emoji: '📦', brand: '', tagline: '', description: '', price: '', sellOnline: true, features: [], accessIds: [] };
+const EMPTY_PRODUCT = { slug: '', customFields: [], mayarUrl: '', title: '', short: '', emoji: '📦', brand: '', tagline: '', description: '', price: '', sellOnline: true, features: [], accessIds: [] };
 
 function ProductModal({ initial, onSave, onClose }) {
   const [form, setForm] = useState(() => ({ ...EMPTY_PRODUCT, ...initial, featuresText: (initial?.features || []).join('\n') }));
@@ -273,6 +274,25 @@ function ProductModal({ initial, onSave, onClose }) {
             <textarea rows={4} value={form.featuresText} onChange={set('featuresText')} placeholder={'Modul Excel\nVideo rumus dari 0'} className={`${inputCls} mt-1.5`} />
           </label>
           </>}
+          <label htmlFor="product-slug" className="mt-3 block text-sm font-semibold text-ew-ink">Alamat halaman produk</label>
+          <div className="mt-1.5 flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-2">
+            <span className="shrink-0 text-[15px] text-ew-muted">{siteOrigin().replace(/^https?:\/\//, '')}/</span>
+            <input
+              id="product-slug"
+              aria-describedby="product-slug-help"
+              value={form.slug}
+              maxLength={60}
+              autoCapitalize="none"
+              autoComplete="off"
+              spellCheck={false}
+              placeholder="belajar-excel"
+              onChange={(e) => setForm({ ...form, slug: e.target.value.toLowerCase().replace(/[\s_]+/g, '-').replace(/[^a-z0-9-]/g, '') })}
+              className={inputCls}
+            />
+          </div>
+          <p id="product-slug-help" className="mt-1 text-xs text-ew-muted">
+            {initial ? 'Kalau alamat ini diganti, link affiliate yang memakai alamat lama tidak membuka produk ini lagi.' : 'Kosongkan untuk memakai nama singkat.'}
+          </p>
           <label className="mt-3 flex items-center gap-2.5 text-[15px] text-ew-ink">
             <input type="checkbox" checked={form.sellOnline} onChange={set('sellOnline')} className="h-4 w-4 accent-ew-navy" />
             Jual online (tampil di landing page dengan tombol Beli)
@@ -326,6 +346,11 @@ export function ProductsPage() {
                 <Tag>{buyers} pemilik</Tag>
                 {p.sellOnline && p.mayarActive && <Tag tone={p.ready && canPay?'green':'red'}>{!p.ready?'Lengkapi materi':canPay?'Checkout aktif':'Pembayaran nonaktif'}</Tag>}
               </div>
+              {p.sellOnline && p.mayarActive && (
+                <a href={siteOrigin() + '/' + p.slug} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex min-h-11 items-center self-start break-all text-[15px] font-semibold text-ew-navy underline underline-offset-4">
+                  {siteOrigin().replace(/^https?:\/\//, '')}/{p.slug}
+                </a>
+              )}
               <p className="mt-4 text-xs font-semibold uppercase tracking-wide text-ew-muted">Akses member ({items.length})</p>
               <ul className="mt-2 space-y-1.5">
                 {items.map((a) => {

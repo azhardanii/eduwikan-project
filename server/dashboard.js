@@ -85,6 +85,7 @@ export async function dashboard(req, res) {
     questions: materials.some((m) => m.type === 'career' && unlocked.has(m.id)) ? INTERVIEW_QUESTIONS : [],
     products: products.map(({ materials, mayarUrl, customFields, ...p }) => ({
       ...p,
+      slug: p.slug || p.id,
       ...(admin && { mayarUrl, customFields }),
       ready: ready({ ...p, materials }),
       accessIds: materials.map((m) => m.materialId),

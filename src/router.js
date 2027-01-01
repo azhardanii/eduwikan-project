@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { otherDomain } from './domains';
 
 export const BASE_PATH = (import.meta.env.BASE_URL || '/').replace(/\/+$/, '');
 
@@ -27,6 +28,11 @@ export function navigate(to, { replace = false } = {}) {
   const [pathAndSearch, hash = ''] = to.split('#');
   const [path, query] = pathAndSearch.split('?');
   const url = buildAppUrl(path || '/', query ? `?${query}` : '') + (hash ? `#${hash}` : '');
+  const other = otherDomain(path || '/');
+  if (other) {
+    window.location[replace ? 'replace' : 'assign'](other + url);
+    return;
+  }
   window.history[replace ? 'replaceState' : 'pushState']({}, '', url);
   window.dispatchEvent(new Event(NAV_EVENT));
   if (hash) {
@@ -59,7 +65,7 @@ export function linkProps(to) {
   const [pathAndSearch, hash] = to.split('#');
   const [path, query] = pathAndSearch.split('?');
   return {
-    href: buildAppUrl(path || '/', query ? `?${query}` : '') + (hash ? `#${hash}` : ''),
+    href: (otherDomain(path || '/') || '') + buildAppUrl(path || '/', query ? `?${query}` : '') + (hash ? `#${hash}` : ''),
     onClick: (e) => {
       if (e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) return;
       e.preventDefault();

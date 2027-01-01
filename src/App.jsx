@@ -5,6 +5,7 @@ import { PopupHost } from './app/popup';
 import './app/fonts/font.css'
 import './app/dashboard.css'
 import { V1Page } from './variants/v1/V1Page';
+import { ProductPage } from './variants/v1/ProductPage';
 
 import { LoginPage } from './components/LoginPage';
 const V2Page = lazy(() => import('./variants/v2/V2Page').then((m) => ({ default: m.V2Page })));
@@ -113,6 +114,7 @@ export default function App() {
       </>
     );
   const onOpenLogin = () => navigate('/login');
+  if (/^\/[\w-]+$/.test(path)) return <ProductPage key={path} slug={path.slice(1)} onOpenLogin={onOpenLogin} />;
   const variant = params.get('v');
   if (['2', 'v2'].includes(variant))
     return (

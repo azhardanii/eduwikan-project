@@ -229,6 +229,10 @@ async function affiliateScreens(page, base, users, capture) {
   affiliate = { ...affiliate, status: 'APPROVED' };
   await page.reload();
   await page.getByText(base + '/?reff=DEWI01').waitFor();
+  const choice = page.getByLabel('Link untuk');
+  await choice.selectOption({ index: 1 });
+  await page.getByText(base + '/' + (await choice.inputValue()) + '?reff=DEWI01').waitFor();
+  assert.notEqual(await choice.inputValue(), '');
   await shots('affiliate-approved');
   affiliate = null;
 
@@ -526,7 +530,7 @@ export default async function (base, users) {
     await lessonScreens(page, base, users, capture);
     await page.evaluate(() => localStorage.clear());
     for (let [key, paths] of Object.entries({
-      public: ['/', '/login', '/privacy-policy', '/terms-of-service'],
+      public: ['/', '/excel', '/login', '/privacy-policy', '/terms-of-service'],
       admin: [
         '/admin',
         '/admin/products',
