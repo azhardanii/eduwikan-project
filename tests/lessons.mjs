@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
+import { checkLesson } from '../server/lessonContract.js';
+import { LESSON_EXAMPLE } from '../src/app/admin/lessonPrompt.js';
 import { parseOutline } from '../server/outlines.js';
 import { INTERVIEW_QUESTIONS } from '../server/questions.js';
 
@@ -62,6 +65,31 @@ export async function lessonOutlines({ db, request, users, storage, real, base }
     ['Satu & dua', 'Tiga'],
   );
   assert.deepEqual(parseOutline('x', '<p>Tanpa judul</p>'), []);
+  const marks = `<!-- <p data-topik="Komentar"> --><section data-bagian='Rumus &amp; "dasar"'><h2>Lain</h2><article class=a data-topik="A > B"></article>
+    <article data-topik="SUM"></article></section><script>'<p data-topik="Skrip">'</script><section data-bagian="Dua"><article data-topik="SUM"></article></section>`;
+  const read = parseOutline('x', marks);
+  assert.deepEqual(read.map((s) => [s.title, s.items.map((i) => i.title)]), [['Rumus & "dasar"', ['A > B', 'SUM']], ['Dua', ['SUM']]]);
+  assert.notEqual(read[0].items[1].key, read[1].items[0].key);
+  assert.deepEqual(checkLesson(marks).problems, []);
+  // Same title, same key: a repaired lesson keeps the progress that members already have.
+  assert.equal(read[0].items[1].key, parseOutline('x', '<h2>SUM</h2>')[0].items[0].key);
+  for (const html of [source, bankLesson()]) assert.deepEqual(checkLesson(html).problems, []);
+  const faults = {
+    'JavaScript': '<div id="r"></div><script>r.innerHTML = "<p data-topik=1>"</script>',
+    'data-bagian dan data-topik': '<h2>Satu</h2>',
+    'lebih dari sekali': marks + marks,
+    'di luar bagian': '<article data-topik="A"></article>',
+    'belum punya topik': marks + '<section data-bagian="Kosong"></section>',
+    'kembar': marks + '<article data-topik="sum"></article>',
+    'data-buka': marks + '<button data-buka="Tiga">x</button>',
+    'bukan link YouTube': marks + '<button data-video="https://youtu.be/x">x</button>',
+    'tidak akan berfungsi': marks + '<a href="file.xlsx">x</a>',
+    'tidak ada': marks + '<a href="#x">x</a>',
+    'tidak ikut terunggah': marks + '<img src="a.png">',
+    'CDN': marks + '<script src="https://cdn.example.com/a.js"></script>',
+  };
+  for (const [text, html] of Object.entries(faults))
+    assert.ok(checkLesson(html).problems.some((p) => p.includes(text)), text);
 
   const headers = (role) => ({ Authorization: 'Bearer ' + role, 'X-Forwarded-For': '192.0.2.1' });
   const [good, broken] = [randomUUID(), randomUUID()];
@@ -226,6 +254,79 @@ export async function lessonScreens(page, base, users, capture) {
   await page.unroute('**/api/outlines', outline);
   await page.unroute('**/api/files/*', file);
   console.log('Lesson sections and checkboxes OK');
+  // Plays real videos, so it needs the internet.
+  if (process.env.YOUTUBE_TEST) await memberVideos(page, base, state);
+}
+
+/** Every way a member can open a video must really play, not only show a player. */
+async function memberVideos(suite, base, state) {
+  // The suite's own page blocks other sites. QUIC is off because some networks drop it halfway through a video.
+  const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--disable-quic'] });
+  const page = await browser.newPage();
+  page.setDefaultTimeout(8000);
+  await page.goto(base + '/privacy-policy');
+  const auth = await suite.evaluate(() => localStorage.getItem('sb-auth-auth-token'));
+  await page.evaluate((value) => localStorage.setItem('sb-auth-auth-token', value), auth);
+  const id = 'FarDiJcJ2dU';
+  const wide = 'jNQXAC9IVRw';
+  const files = {
+    ai: LESSON_EXAMPLE.replace('LINK_YOUTUBE', 'https://youtu.be/' + wide).replace(
+      '<h3>',
+      '<iframe title="Sematan" src="https://www.youtube.com/embed/' + wide + '"></iframe><a href="https://youtube.com/shorts/' + id + '">Link Shorts</a><h3>',
+    ),
+    excel: '<html><body><article><h3>1. SUM</h3><button class="yt" data-v="1" data-y="' + id + '">Tonton video pembahasan</button></article></body></html>',
+  };
+  const url = 'https://www.youtube.com/watch?v=' + wide;
+  const access = [
+    ...Object.keys(files).map((key) => ({ id: key, type: 'interactive', title: 'Materi ' + key, description: '', page: { fileId: key } })),
+    { id: 'kursus', type: 'video', title: 'Kursus', description: '', videos: [{ id: 'v1', title: 'Intro', url }] },
+    { id: 'sheet', type: 'template', title: 'Sheet', description: '', sheetUrl: '', tutorial: { kind: 'video', url } },
+  ];
+  const product = { ...state.products[0], id: 'video', short: 'Video', title: 'Video', accessIds: access.map((a) => a.id) };
+  const fresh = { progress: { watchedVideos: [], usedFiles: [], learnedQuestions: [], checked: [] }, applications: [] };
+  const member = (route) =>
+    route.request().method() === 'PATCH'
+      ? route.fulfill({ json: { ok: true } })
+      : route.fulfill({ json: { ...state, state: fresh, orders: [], products: [product], owned: ['video'], access } });
+  const outline = (route) => route.fulfill({ json: Object.fromEntries(Object.entries(files).map(([key, html]) => [key, parseOutline(key, html)])) });
+  const file = (route) => route.fulfill({ contentType: 'application/octet-stream', body: files[route.request().url().split('/').at(-1)] });
+  const routes = [['**/api/member', member], ['**/api/outlines', outline], ['**/api/files/*', file]];
+  for (const [pattern, handler] of routes) await page.route(pattern, handler);
+  const played = async (name, root) => {
+    const video = root.frameLocator('iframe[src*="youtube.com/embed"]').locator('video').first();
+    await video.waitFor({ state: 'attached', timeout: 45000 });
+    if (!name.startsWith('Materi')) await root.frameLocator('iframe').locator('.ytp-large-play-button, .ytmCuedOverlayPlayButton').first().click({ timeout: 45000 });
+    let time = 0;
+    for (let n = 0; n < 160 && !(time > 0.5); n++) {
+      await page.waitForTimeout(250);
+      time = await video.evaluate((el) => el.currentTime);
+    }
+    const size = page.viewportSize().width;
+    if (process.env.PREVIEW_DIR)
+      await page.screenshot({ path: process.env.PREVIEW_DIR + '/video-' + name.toLowerCase().replace(/\W+/g, '-') + '-' + size + '.png' });
+    assert.ok(time > 0.5, name + ' does not play at ' + size);
+    console.log('Plays', name, size, time.toFixed(1) + 's');
+  };
+  for (const [width, height] of [[1366, 900], [390, 844]]) {
+    await page.setViewportSize({ width, height });
+    for (const [key, role, names] of [['ai', 'button', ['Tonton video', 'Putar video: Sematan']], ['ai', 'link', ['Link Shorts']], ['excel', 'button', ['Tonton video pembahasan']]]) {
+      await page.goto(base + '/dashboard/akses/' + key, { waitUntil: 'domcontentloaded' });
+      for (const name of names) {
+        await page.frameLocator('iframe[title="Materi ' + key + '"]').getByRole(role, { name, exact: true }).click();
+        const player = page.getByRole('dialog', { name: 'Video pembahasan' });
+        await played('Materi ' + key + ' ' + name, player);
+        await player.getByRole('button', { name: 'Tutup' }).click();
+        await player.waitFor({ state: 'hidden' });
+        assert.equal(await player.locator('iframe').count(), 0);
+      }
+    }
+    for (const key of ['kursus', 'sheet']) {
+      await page.goto(base + '/dashboard/akses/' + key, { waitUntil: 'domcontentloaded' });
+      await played(key, page.getByRole('main'));
+    }
+  }
+  await browser.close();
+  console.log('Member videos OK');
 }
 
 /** The loader must stay for as long as the work takes, name the step, and then leave. */

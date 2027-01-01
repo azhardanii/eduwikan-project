@@ -35,7 +35,19 @@ export function HtmlEditor({ source, onChange }) {
   const fields = parsed.fields.filter((field) => field.original.includes(query.trim().toLowerCase()));
   function edit({ node, attr }, text) {
     if (attr) node.setAttribute(attr, text);
-    else node.textContent = text;
+    else {
+      // Keep the sidebar name equal to the heading the admin edits.
+      const old = node.textContent.trim();
+      for (const name of ['data-topik', 'data-bagian']) {
+        const owner = node.parentElement?.closest('[' + name + ']');
+        if (!old || !text.trim() || owner?.getAttribute(name).trim() !== old) continue;
+        owner.setAttribute(name, text.trim());
+        if (name === 'data-bagian')
+          for (const opener of parsed.doc.querySelectorAll('[data-buka]'))
+            if (opener.getAttribute('data-buka').trim() === old) opener.setAttribute('data-buka', text.trim());
+      }
+      node.textContent = text;
+    }
     const opening = source.match(/<html\b[^>]*>/i)?.[0] || '<html>';
     onChange('<!doctype html>' + opening + parsed.doc.documentElement.innerHTML + '</html>');
   }

@@ -2,6 +2,7 @@ import { api } from '../session';
 import {LessonEditor,lessonSource} from './LessonEditor'
 import {lessonError} from './lessonDocument'
 import { ask } from '../popup';
+import { checkLesson } from '../../../server/lessonContract';
 import { Busy } from '../Loading';
 import { questionError,newQuestion, QuizEditor } from './QuizEditor';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -490,6 +491,19 @@ function AccessModal({ initial, onSave, onClose }) {
         if(draft?.dirty || (draft?.topic&&dirty)){
           const source=lessonSource(draft,next);
           if(!/<html[\s>]/i.test(source))throw Error('Dokumen HTML belum lengkap.');
+          const problems = draft.topic ? [] : checkLesson(source).problems;
+          if (problems.length) {
+            const sure = await ask({
+              title: 'Ada fitur yang belum terbaca',
+              text:
+                problems[0] +
+                (problems.length > 1 ? ' Ada ' + (problems.length - 1) + ' masalah lain.' : '') +
+                ' Member mungkin tidak bisa memakai sidebar, progres, video, atau link dengan lengkap.',
+              confirm: 'Tetap simpan',
+              cancel: 'Perbaiki dulu',
+            });
+            if (!sure) return;
+          }
           const file=new File([source],draft.name,{type:'text/html'});
           if(file.size>MAX_PDF_BYTES)throw Error('Materi melebihi batas 25 MB.');
           next.page=await saveFile(file);

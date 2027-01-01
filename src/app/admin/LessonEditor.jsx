@@ -1,11 +1,13 @@
 import { HtmlEditor } from './HtmlEditor';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { BookOpen, Eye, Upload, ArrowLeft } from 'lucide-react';
 import { api } from '../session';
 import { Loading } from '../Loading';
 import { ask } from '../popup';
 import { InteractiveViewer } from '../member/AccessPages';
 import { CollectionEditor } from './CollectionEditor';
+import { LessonAi, LessonCheck } from './LessonAi';
+import { checkLesson } from '../../../server/lessonContract';
 import { newTopic, newLesson, lessonError, parseLesson, renderLesson } from './lessonDocument';
 import { MAX_PDF_BYTES } from '../pdfStore';
 
@@ -133,6 +135,11 @@ function Topic({ topic, change, form, locate }) {
 }
 export function LessonEditor({ draft, setDraft, form, locate }) {
   const [preview, setPreview] = useState('');
+  const [done, setDone] = useState([]);
+  const [jump, setJump] = useState(null);
+  const source = draft && !draft.topic ? draft.source : null;
+  const check = useMemo(() => (source == null ? null : checkLesson(source)), [source]);
+  const outline = useMemo(() => (preview ? checkLesson(preview).outline : []), [preview]);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   useEffect(() => {
@@ -177,7 +184,7 @@ export function LessonEditor({ draft, setDraft, form, locate }) {
     try {
       const source = await file.text();
       if (!/<html[\s>]/i.test(source)) throw Error('Dokumen HTML belum lengkap.');
-      setDraft({ source, topic: parseLesson(source), name: file.name, dirty: true, imported: true });
+      setDraft({ source, topic: parseLesson(source), name: file.name, dirty: true, imported: true, upload: Date.now() });
       setError('');
     } catch (e) {
       setError(e.message);
@@ -210,8 +217,32 @@ export function LessonEditor({ draft, setDraft, form, locate }) {
             <ArrowLeft size={16} />
             Kembali ke editor
           </button>
+          {outline.length > 0 && (
+            <label>
+              Coba lompat ke bagian
+              <select
+                className="field"
+                value={jump?.section || ''}
+                onChange={(e) => setJump({ section: e.target.value })}
+              >
+                <option value="" disabled>
+                  Pilih bagian
+                </option>
+                {outline.map((s) => (
+                  <option key={s.title}>{s.title}</option>
+                ))}
+              </select>
+            </label>
+          )}
           <div className="h-[64dvh] overflow-hidden rounded-xl border">
-            <InteractiveViewer source={preview} title="Pratinjau materi" />
+            <InteractiveViewer
+              source={preview}
+              title="Pratinjau materi"
+              outline={outline}
+              done={done}
+              jump={jump}
+              onCheck={(key, on) => setDone((list) => (on ? [...list, key] : list.filter((k) => k !== key)))}
+            />
           </div>
         </>
       )}
@@ -239,7 +270,11 @@ export function LessonEditor({ draft, setDraft, form, locate }) {
             <button
               className="action secondary"
               type="button"
-              onClick={() => setPreview(lessonSource(draft, form))}
+              onClick={() => {
+                setDone([]);
+                setJump(null);
+                setPreview(lessonSource(draft, form));
+              }}
             >
               <Eye size={16} />
               Pratinjau
@@ -247,7 +282,15 @@ export function LessonEditor({ draft, setDraft, form, locate }) {
           )}
         </div>
         {!draft ? (
-          <p>Pakai susunan materi seperti Ratusan Rumus Excel atau unggah halaman sendiri. Maksimal 25 MB.</p>
+          <>
+            <p>Pakai susunan materi seperti Ratusan Rumus Excel atau unggah halaman sendiri. Maksimal 25 MB.</p>
+            <LessonAi
+              onSource={(source) => {
+                setDraft({ source, topic: parseLesson(source), name: 'materi.html', dirty: true, imported: true });
+                setError('');
+              }}
+            />
+          </>
         ) : draft.topic ? (
           <Topic
             topic={draft.topic}
@@ -258,10 +301,14 @@ export function LessonEditor({ draft, setDraft, form, locate }) {
             form={form}
           />
         ) : (
-          <HtmlEditor
-            source={draft.source}
-            onChange={(source) => setDraft({ ...draft, source, dirty: true })}
-          />
+          <>
+            <LessonCheck check={check} />
+            <HtmlEditor
+              key={draft.upload}
+              source={draft.source}
+              onChange={(source) => setDraft({ ...draft, source, dirty: true })}
+            />
+          </>
         )}
       </div>
     </div>

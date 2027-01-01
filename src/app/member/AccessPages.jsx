@@ -255,11 +255,12 @@ function TemplateView({ item }) {
 
 const noOutline = [];
 
-export function InteractiveViewer({ fileId, title, source, outline = noOutline, done, onCheck }) {
+export function InteractiveViewer({ fileId, title, source, outline = noOutline, done, onCheck, jump }) {
   const [ready,setReady]=useState(false);
   const reader = useRef(null);
   const dialog = useRef(null);
   const [videoId, setVideoId] = useState(null);
+  const [wide, setWide] = useState(false);
   useEffect(() => {
     async function lessonAction(event) {
       if (!reader.current || event.source !== reader.current.contentWindow || event.origin !== 'null') return;
@@ -289,6 +290,7 @@ export function InteractiveViewer({ fileId, title, source, outline = noOutline, 
       }
       if (data?.type !== 'lesson-short' || typeof data.id !== 'string' || !/^[A-Za-z0-9_-]{11}$/.test(data.id)) return;
       setVideoId(data.id);
+      setWide(data.wide === true);
       dialog.current.showModal();
     }
     window.addEventListener('message', lessonAction);
@@ -316,6 +318,9 @@ export function InteractiveViewer({ fileId, title, source, outline = noOutline, 
       window.removeEventListener('popstate', go);
     };
   }, [ready, outline]);
+  useEffect(() => {
+    if (ready && jump) reader.current.contentWindow.postMessage({ type: 'lesson-go', section: jump.section }, '*');
+  }, [ready, jump]);
   const [html, setHtml] = useState(source ?? null);
   useEffect(() => {
     if (source != null) return;
@@ -335,7 +340,7 @@ export function InteractiveViewer({ fileId, title, source, outline = noOutline, 
       {html !== null && <iframe
         ref={reader}
         title={title}
-        sandbox="allow-scripts allow-downloads allow-popups"
+        sandbox="allow-scripts allow-downloads allow-popups allow-popups-to-escape-sandbox"
         allowFullScreen
         src="/api/reader"
         className="block h-full w-full bg-white"
@@ -352,13 +357,13 @@ export function InteractiveViewer({ fileId, title, source, outline = noOutline, 
         aria-label="Video pembahasan"
         onClose={() => setVideoId(null)}
         onClick={e => { if (e.target === e.currentTarget) dialog.current.close(); }}
-        className="m-auto w-[min(94vw,46dvh)] overflow-hidden rounded-xl bg-ew-navy p-0 text-white backdrop:bg-black/70"
+        className={`m-auto ${wide ? 'w-[min(94vw,130dvh,960px)]' : 'w-[min(94vw,46dvh)]'} overflow-hidden rounded-xl bg-ew-navy p-0 text-white backdrop:bg-black/70`}
       >
         <div className="flex items-center justify-between gap-2 px-4 py-3 text-sm font-bold">
-          {videoId && <a href={`https://www.youtube.com/shorts/${videoId}`} target="_blank" rel="noopener noreferrer" className="text-ew-yellow">Buka di YouTube</a>}
+          {videoId && <a href={`https://www.youtube.com/${wide ? 'watch?v=' : 'shorts/'}${videoId}`} target="_blank" rel="noopener noreferrer" className="text-ew-yellow">Buka di YouTube</a>}
           <button type="button" onClick={() => dialog.current.close()}>Tutup</button>
         </div>
-        <div className="aspect-[9/16] w-full bg-black">
+        <div className={`${wide ? 'aspect-video' : 'aspect-[9/16]'} w-full bg-black`}>
           {videoId && <YouTubePlayer title="Video pembahasan" src={`https://www.youtube.com/embed/${videoId}?autoplay=1&playsinline=1&rel=0`} />}
         </div>
       </dialog>

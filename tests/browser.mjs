@@ -1,8 +1,99 @@
+import { LESSON_EXAMPLE } from '../src/app/admin/lessonPrompt.js';
 import jsQR from 'jsqr';
 import { readFileSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import assert from 'node:assert/strict';
 import { lessonScreens } from './lessons.mjs';
+/** A page that follows the AI prompt but looks different: its second section sits behind a tab. */
+function aiPage() {
+  const tail = '<p>' + 'Isi materi yang panjang. '.repeat(120) + '</p>';
+  const second = `<section data-bagian="Rumus &amp; logika" hidden><h2>Rumus &amp; logika</h2>
+    <article data-topik="Fungsi IF"><h3>Fungsi IF</h3>${tail}<iframe title="Contoh IF" src="https://www.youtube.com/embed/FarDiJcJ2dU"></iframe><div data-progress></div></article></section>`;
+  return LESSON_EXAMPLE.replace('LINK_YOUTUBE', 'https://www.youtube.com/watch?v=FarDiJcJ2dU')
+    .replace('LINK_UNDUHAN', 'https://example.com/latihan.xlsx')
+    .replace(' target="_blank" rel="noopener"', '')
+    .replaceAll('NAMA BAGIAN PERTAMA', 'Dasar')
+    .replaceAll('JUDUL TOPIK PERTAMA', 'Fungsi SUM')
+    .replace('<main>', '<main><button type="button" id="tab" data-buka="Rumus &amp; logika">Logika</button>')
+    .replace('</section>', '</section>' + second)
+    .replace('<script>', `<script>localStorage.setItem('a', 1);
+      document.querySelector('#tab').onclick = () => document.querySelectorAll('[data-bagian]').forEach((s, i) => { s.hidden = i !== 1; });`);
+}
+
+async function aiLesson(page, button, capture) {
+  await button('Tambah File Akses').click();
+  await page.getByRole('button', { name: /Materi Interaktif/ }).click();
+  await page.getByPlaceholder('Ratusan Rumus Excel').fill('Materi AI');
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await button('Salin prompt materi baru').click();
+  await button('Prompt tersalin').waitFor();
+  assert.match(await page.evaluate(() => navigator.clipboard.readText()), /data-bagian[^]*data-topik[^]*data-progress/);
+  await page.setViewportSize({ width: 320, height: 700 });
+  const extra = () => page.locator('.studio > div:nth-child(2)').evaluate((el) => el.scrollWidth - el.clientWidth);
+  assert.ok((await extra()) <= 0);
+  await capture('ai-prompt-320');
+  const code = page.getByLabel(/tempel kodenya di sini/);
+  await code.fill('Ini kodenya');
+  await button('Pakai kode ini').click();
+  await page.getByText('Kodenya belum lengkap').waitFor();
+  await button('Mengerti').click();
+  const good = aiPage();
+  // A broken answer is explained, can be copied into a repair prompt and is not saved by accident.
+  await code.fill('Tentu!\n```html\n' + good.replace('href="https://example.com/latihan.xlsx"', 'href="#"') + '\n```');
+  await button('Pakai kode ini').click();
+  await page.getByText('1 hal perlu diperbaiki').waitFor();
+  assert.ok((await extra()) <= 0);
+  await capture('ai-problem-320');
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await button('Salin prompt perbaikan').click();
+  await button('Prompt tersalin').waitFor();
+  assert.match(await page.evaluate(() => navigator.clipboard.readText()), /MASALAH YANG DITEMUKAN SISTEM\n- Link “#”/);
+  await button('Simpan').click();
+  await button('Perbaiki dulu').click();
+  await page.locator('.studio input[type=file]').setInputFiles({ name: 'materi.html', mimeType: 'text/html', buffer: Buffer.from(good) });
+  await page.locator('.popup-confirm').click();
+  await page.getByText('Semua penanda terbaca').waitFor();
+  await page.getByText('Terbaca: 2 bagian, 2 topik dengan centang progres, 2 video, 1 link.').waitFor();
+  await capture('ai-ok');
+  await button('Pratinjau').click();
+  const frame = page.frameLocator('iframe[title="Pratinjau materi"]');
+  const box = (name) => frame.getByRole('checkbox', { name: 'Sudah dipelajari: ' + name });
+  await box('Fungsi SUM').check();
+  assert.equal(await frame.locator('[data-progress] .edu-done').count(), 2);
+  const player = page.getByRole('dialog', { name: 'Video pembahasan' });
+  const plays = async (name) => {
+    // Headless Chrome can send mouse clicks to the wrong frame this late in a long session.
+    await frame.getByRole('button', { name }).press('Enter');
+    await player.locator('iframe').waitFor();
+    const { width, height } = await player.locator('iframe').boundingBox();
+    assert.ok(width > height);
+    await player.getByRole('button', { name: 'Tutup' }).click();
+    await player.waitFor({ state: 'hidden' });
+  };
+  await plays('Tonton video');
+  await page.context().route('https://example.com/**', (route) => route.fulfill({ contentType: 'text/html', body: '<h1>File</h1>' }));
+  const opened = page.waitForEvent('popup');
+  await frame.getByRole('link', { name: 'Unduh latihan' }).click();
+  const tab = await opened;
+  await tab.getByText('File').waitFor();
+  // The new tab must be a normal page. A sandboxed one has the origin "null" and cannot use cookies.
+  assert.equal(await tab.evaluate(() => self.origin), 'https://example.com');
+  await tab.close();
+  await frame.locator('#q').fill('sum');
+  await page.getByLabel('Coba lompat ke bagian').selectOption('Rumus & logika');
+  await box('Fungsi IF').check();
+  assert.equal(await frame.locator('#q').inputValue(), '');
+  await plays('Putar video: Contoh IF');
+  await capture('ai-preview');
+  await button('Kembali ke editor').click();
+  const sent = page.waitForRequest((r) => r.url().includes('/api/admin/access/') && r.method() === 'PUT');
+  await button('Simpan').click();
+  await sent;
+  await page.locator('.studio').waitFor({ state: 'detached' });
+  assert.equal(await page.locator('dialog.popup').count(), 0);
+  await page.setViewportSize({ width: 390, height: 844 });
+  console.log('AI lesson OK');
+}
 async function lessonSections(page, button, capture) {
   const popup = page.locator('dialog.popup');
   const titles = () => page.locator('.record-list > button strong').allInnerTexts();
@@ -370,10 +461,13 @@ export default async function (base, users) {
     await page.getByRole('button', { name: 'Tutup', exact: true }).click();
     await page.locator('dialog[open] iframe').waitFor({ state: 'detached' });
     const tabs = page.context().pages().length;
+    // Same Chrome limit as in aiLesson: the dialog above the frame has only just closed.
+    await page.waitForTimeout(700);
     await lesson.locator('a.yt').first().click();
     await page.locator('dialog[open] iframe').waitFor();
     assert.equal(page.context().pages().length, tabs);
     await page.getByRole('button', { name: 'Tutup', exact: true }).click();
+    await page.waitForTimeout(700);
     const practice = page.waitForEvent('download');
     await lesson.locator('a.un').first().click();
     const file = await practice;
@@ -425,6 +519,7 @@ export default async function (base, users) {
       await page.goto(base + '/dashboard/akses/' + item + '?ref=test');
       assert.equal(await (await request).headerValue('referer'), base + '/');
     }
+    await page.unroute(embed);
     await page.unroute('**/api/member');
     console.log('YouTube Referer OK');
     await affiliateScreens(page, base, users, capture);
@@ -583,6 +678,7 @@ export default async function (base, users) {
           await button('Batal').click();
           await button('Buang perubahan').click();
           console.log('Lesson editor OK');
+          await aiLesson(page, button, capture);
         }
         if (path === '/admin') {
           await capture('admin-mobile');

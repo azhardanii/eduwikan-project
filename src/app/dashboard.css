@@ -796,3 +796,61 @@
     max-height: 300px;
   }
 }
+
+/* AI prompt and upload check in the lesson editor */
+.lesson-ai,
+.lesson-check {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid #d9e3f1;
+  border-radius: 14px;
+  background: #fff;
+}
+.lesson-ai h3,
+.lesson-check h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+  font-weight: 700;
+}
+.lesson-ai ol {
+  display: grid;
+  gap: 16px;
+  padding-left: 20px;
+  list-style: decimal;
+}
+.lesson-ai li > * + *,
+.lesson-ai li > label + .action {
+  margin-top: 8px;
+}
+.lesson-ai pre {
+  max-height: 320px;
+  margin-top: 8px;
+  padding: 12px;
+  overflow: auto;
+  border-radius: 10px;
+  background: #f1f5fb;
+  font-size: 13px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.lesson-check {
+  justify-items: start;
+}
+.lesson-check[data-ok='true'] h3 {
+  color: #095e45;
+}
+.lesson-check[data-ok='false'] h3 {
+  color: #92400e;
+}
+.lesson-check ul {
+  display: grid;
+  gap: 6px;
+  padding-left: 20px;
+  list-style: disc;
+  overflow-wrap: anywhere;
+}
