@@ -209,6 +209,7 @@ global.fetch = async (url, opts) => {
 const server = createServer(app).listen(0, '127.0.0.1');
 await once(server, 'listening');
 const base = 'http://127.0.0.1:' + server.address().port;
+let calls = 0;
 async function request(path, role, status = 200, method = 'GET', body) {
   const response = await real(base + '/api/' + path, {
     method,
@@ -216,7 +217,7 @@ async function request(path, role, status = 200, method = 'GET', body) {
       ...(role && { Authorization: 'Bearer ' + role }),
       'Content-Type': 'application/json',
       // Keeps these calls out of the browser suite's per-IP rate limit.
-      'X-Forwarded-For': '192.0.2.1',
+      'X-Forwarded-For': '192.0.2.' + (1 + (calls++ % 3)),
     },
     body: JSON.stringify(body),
   });
@@ -490,7 +491,7 @@ try {
       assert.match((await real(base + icon)).headers.get('content-type'), /^image\//, icon);
     assert.match(html, /rel="icon"/);
   }
-  await (await import('./site.mjs')).siteFlow({ app, db, request, real, base, browse: browserPart('site') });
+  await (await import('./site.mjs')).siteFlow({ app, db, request, users, storage, real, base, browse: browserPart('site') });
   const body = { productId: 'live', amount: 1, mobile: '08123456789', paymentMethod: 'va/bri' };
   await request('member', 'member', 400, 'PATCH', { mobile: 'invalid' });
   await request('member', 'member', 200, 'PATCH', { mobile: '0811111111' });

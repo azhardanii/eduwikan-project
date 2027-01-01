@@ -54,6 +54,26 @@ export function complete(m) {
     (c.tutorial.kind === 'none' || (c.tutorial.kind === 'pdf' ? !!c.tutorial.pdf : !!c.tutorial.url))
   );
 }
+/** Says what already uses an address, or returns null when it is free. */
+async function slugUser(tx, slug, self) {
+  if (reservedSlugs.has(slug)) return 'halaman lain di Eduwikan';
+  const other = { not: self };
+  const used = await tx.product.findFirst({ where: { id: other, OR: [{ slug }, { id: slug }] }, select: { title: true } });
+  if (used) return 'produk ' + used.title;
+  const landing = await tx.landingPage.findFirst({ where: { id: other, slug }, select: { title: true } });
+  return landing ? 'landing page ' + landing.title : null;
+}
+async function checkSlug(tx, slug, self) {
+  check(/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug), 400, 'Alamat link hanya boleh huruf, angka, dan tanda hubung.');
+  const user = await slugUser(tx, slug, self);
+  check(!user, 409, 'Alamat "' + slug + '" sudah dipakai ' + user + '. Pilih alamat lain.');
+}
+const landing = z.object({
+  productId: id,
+  title,
+  fileId: z.uuid(),
+  slug: z.string().trim().toLowerCase().max(60).optional(),
+});
 export const withMaterials = { materials: { orderBy: { position: 'asc' }, include: { material: true } } };
 export function ready(p) {
   return p.sellOnline && p.mayarActive && p.materials.length > 0 && p.materials.every((r) => complete(r.material));
@@ -85,19 +105,14 @@ export async function change(req, res) {
             short: body.short?.trim() || source.title.split(/\s+/)[0],
             brand: body.brand?.trim() || 'Eduwikan',
           } : body);
-          const taken = (slug) =>
-            tx.product.findFirst({ where: { id: { not: key }, OR: [{ slug }, { id: slug }] }, select: { title: true } });
           let { slug } = manual;
           // Without its own address, a product opens at its id.
           if (slug === key.toLowerCase()) slug = null;
           else if (slug) {
-            check(/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug), 400, 'Alamat halaman hanya boleh huruf, angka, dan tanda hubung.');
-            check(!reservedSlugs.has(slug), 400, 'Alamat "' + slug + '" dipakai halaman lain di Eduwikan. Pilih alamat lain.');
-            const other = await taken(slug);
-            check(!other, 409, 'Alamat "' + slug + '" sudah dipakai produk ' + other?.title + '.');
+            await checkSlug(tx, slug, key);
           } else if (!(await tx.product.count({ where: { id: key } }))) {
             slug = slugify(manual.short);
-            if (reservedSlugs.has(slug) || (slug && (await taken(slug)))) slug = null;
+            if (!slug || (await slugUser(tx, slug, key))) slug = null;
           }
           const fields = { ...synced, ...manual, slug: slug === undefined ? undefined : slug || null, customFields };
           const links = accessIds.map((materialId, position) => ({ position, materialId }));
@@ -106,6 +121,20 @@ export async function change(req, res) {
             create: { id: key, ...fields, position: await tx.product.count(), materials: { create: links } },
             update: { ...fields, materials: { deleteMany: {}, create: links } },
           });
+        }
+      } else if (kind === 'landings') {
+        if (deleting) await tx.landingPage.delete({ where: { id: key } });
+        else {
+          const row = landing.parse(body);
+          if (row.slug) await checkSlug(tx, row.slug, key);
+          else {
+            const owner = await tx.product.findUniqueOrThrow({ where: { id: row.productId } });
+            const start = slugify(owner.slug || owner.short).slice(0, 54).replace(/-+$/, '') || 'produk';
+            let n = 1;
+            while (await slugUser(tx, start + '-' + n, key)) n++;
+            row.slug = start + '-' + n;
+          }
+          await tx.landingPage.upsert({ where: { id: key }, create: { id: key, ...row }, update: row });
         }
       } else if (kind === 'access') {
         check(key !== 'career-tools');

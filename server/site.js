@@ -1,5 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { db, env } from './common.js';
+import { landingHtml } from './landing.js';
+import { readPage } from './storage.js';
 
 const origin = (value) => {
   try {
@@ -53,8 +55,38 @@ export const publicProduct = (key) =>
 
 const escape = (text) => text.replace(/[&<>"]/g, (c) => '&#' + c.charCodeAt(0) + ';');
 let shell;
+/** Sends an uploaded landing page. Returns false when the address belongs to something else. */
+async function landing(req, res) {
+  const found = await db.landingPage.findFirst({
+    where: { slug: req.path.slice(1).toLowerCase(), product: { sellOnline: true, mayarActive: true } },
+    include: { product: true },
+  });
+  if (!found) return false;
+  const own = split && req.hostname.toLowerCase() === site.hostname;
+  // Login sessions live on the app domain, so uploaded scripts only run freely on the landing domain.
+  res.set({
+    'Content-Security-Policy':
+      "frame-ancestors 'self'; object-src 'none'; base-uri 'self'" +
+      (own ? '' : '; sandbox allow-scripts allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox'),
+    'Referrer-Policy': 'strict-origin-when-cross-origin',
+    'Cache-Control': 'no-cache',
+  });
+  const { product } = found;
+  const buyUrl = (split ? app.origin : '') + '/login?buy=' + encodeURIComponent(product.id);
+  try {
+    res.type('html').send(landingHtml(await readPage(found.fileId), { product, buyUrl }));
+  } catch (err) {
+    console.error('Landing page failed', found.slug, err.message);
+    res
+      .status(503)
+      .send('<!doctype html><html lang="id"><meta name="viewport" content="width=device-width"><title>Halaman belum bisa dimuat</title><p>Halaman belum bisa dimuat. Coba muat ulang sebentar lagi.</p></html>');
+  }
+  return true;
+}
+
 /** Serves the app shell. Product pages get their own title and preview text for shared links. */
 export async function page(req, res) {
+  if (isProductPath(req.path) && (await landing(req, res).catch(() => false))) return;
   let html = await (shell ??= readFile('dist/index.html', 'utf8').catch((err) => {
     shell = undefined;
     throw err;

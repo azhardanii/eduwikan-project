@@ -1,5 +1,6 @@
 import { siteOrigin } from '../../domains';
 import { api } from '../session';
+import { LandingPages } from './LandingPages';
 import {LessonEditor,lessonSource} from './LessonEditor'
 import {lessonError} from './lessonDocument'
 import { ask } from '../popup';
@@ -13,6 +14,7 @@ import {
   ArrowDown,
   ArrowUp,
   Briefcase,
+  PanelTop,
   Check,
   CheckCircle2,
   ChevronDown,
@@ -307,6 +309,8 @@ export function ProductsPage() {
   const { products, access, users, mutate, canPay, paymentIssues } = useAdmin();
   const [editing, setEditing] = useState(null);
   const [deleting, setDeleting] = useState(null);
+  const [landing, setLanding] = useState(null);
+  const landingProduct = products.find((p) => p.id === landing);
 
   return (
     <>
@@ -351,6 +355,15 @@ export function ProductsPage() {
                   {siteOrigin().replace(/^https?:\/\//, '')}/{p.slug}
                 </a>
               )}
+              <button
+                type="button"
+                onClick={() => setLanding(p.id)}
+                aria-label={'Landing page ' + p.title}
+                className="mt-2 inline-flex min-h-11 items-center gap-2 self-start rounded-xl border border-ew-line px-4 py-2 text-[15px] font-semibold text-ew-ink hover:bg-ew-bg"
+              >
+                <PanelTop className="h-4 w-4" aria-hidden="true" />
+                {p.landings.length ? `Landing page (${p.landings.length})` : 'Tambah landing page'}
+              </button>
               <p className="mt-4 text-xs font-semibold uppercase tracking-wide text-ew-muted">Akses member ({items.length})</p>
               <ul className="mt-2 space-y-1.5">
                 {items.map((a) => {
@@ -375,6 +388,7 @@ export function ProductsPage() {
           onSave={async form=>{if(await mutate('products',editing==='new'?uid('p'):editing.id,form))setEditing(null)}}
         />
       )}
+      {landingProduct && <LandingPages product={landingProduct} onClose={() => setLanding(null)} />}
       {deleting && (
         <ConfirmModal
           text={`Produk "${deleting.title}" akan dihapus. Produk dengan riwayat pesanan atau pemilik hanya bisa disembunyikan.`}

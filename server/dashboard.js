@@ -29,7 +29,7 @@ export async function dashboard(req, res) {
   const products = await db.product.findMany({
     where: admin ? {} : { OR: [{ sellOnline: true, mayarActive: true }, { id: { in: owned } }] },
     orderBy: { position: 'asc' },
-    include: withMaterials,
+    include: { ...withMaterials, landings: admin && { orderBy: { createdAt: 'asc' } } },
   });
   const unlocked = new Set(
     products.filter((p) => owned.includes(p.id)).flatMap((p) => p.materials.map((r) => r.materialId)),
