@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import {
   ArrowRight,
   Briefcase,
@@ -28,6 +28,8 @@ import {
   X,
 } from 'lucide-react';
 import { linkProps, navigate } from '../../router';
+import { homePage } from '../../domains';
+import { buyProduct, useCatalog, useHashScroll } from '../../components/useCatalog';
 import { Reveal } from '../../components/Reveal';
 import {
   CONTACT_EMAIL,
@@ -65,12 +67,11 @@ function Eyebrow({ children, light = false }) {
 
 /* ------------------------------------------------------------------ */
 
+/** Only version 1 has all sections, but every home page has a product section. */
+const navLinks = (home) => (home && homePage() !== 'v1' ? NAV_LINKS.slice(0, 2) : NAV_LINKS);
+
 /** Landing sections are on the home page, so product pages link there first. */
 const sectionLink = (href, home) => (home ? linkProps(home + href) : { href });
-
-// Members go straight to the payment popup. Everyone else signs in first and then lands there.
-export const buyProduct = (product) =>
-  navigate(product.available ? '/login?buy=' + encodeURIComponent(product.id) : '/dashboard/p/' + product.id);
 
 export function Navbar({ onOpenLogin, home = '' }) {
   const [open, setOpen] = useState(false);
@@ -81,7 +82,7 @@ export function Navbar({ onOpenLogin, home = '' }) {
           <BrandLogo size="h-9 w-9 sm:h-10 sm:w-10" />
         </a>
         <ul className="hidden items-center gap-8 text-[15px] font-medium text-white/85 lg:flex">
-          {NAV_LINKS.map((l) => (
+          {navLinks(home).map((l) => (
             <li key={l.href}>
               <a {...sectionLink(l.href, home)} className="transition-colors hover:text-ew-yellow">
                 {l.label}
@@ -116,7 +117,7 @@ export function Navbar({ onOpenLogin, home = '' }) {
       </nav>
       {open && (
         <div className="animate-fade-slide mx-auto mt-2 max-w-[1280px] rounded-3xl border border-white/10 bg-[#13315f]/95 p-4 backdrop-blur-xl lg:hidden">
-          {NAV_LINKS.map((l) => (
+          {navLinks(home).map((l) => (
             <a
               key={l.href}
               {...sectionLink(l.href, home)}
@@ -255,20 +256,7 @@ function Marquee() {
 /* ------------------------------------------------------------------ */
 
 function ProductsSection() {
-  const [products, setProducts] = useState(null);
-  useEffect(() => {
-    const controller = new AbortController();
-    fetch('/api/products', { signal: controller.signal })
-      .then((res) => {
-        if (!res.ok) throw new Error('Catalog unavailable');
-        return res.json();
-      })
-      .then(setProducts)
-      .catch(() => {
-        if (!controller.signal.aborted) setProducts(false);
-      });
-    return () => controller.abort();
-  }, []);
+  const products = useCatalog();
   if (!products) return (
     <p id="produk" role="status" className="py-16 text-center">
       {products === null ? 'Memuat produk…' : 'Katalog belum bisa dimuat. Coba muat ulang halaman.'}
@@ -797,7 +785,7 @@ export function Footer({ onOpenLogin, home = '' }) {
         <div>
           <p className="font-bold">Navigasi</p>
           <ul className="mt-3 text-white/70 md:mt-4 md:space-y-2.5">
-            {NAV_LINKS.map((l) => (
+            {navLinks(home).map((l) => (
               <li key={l.href}>
                 <a {...sectionLink(l.href, home)} className="flex items-center hover:text-ew-yellow max-md:min-h-11">{l.label}</a>
               </li>
@@ -839,10 +827,7 @@ export function Footer({ onOpenLogin, home = '' }) {
 /* ------------------------------------------------------------------ */
 
 export function V1Page({ onOpenLogin }) {
-  // The browser looks for #produk before this page is drawn.
-  useEffect(() => {
-    if (/^#[\w-]+$/.test(location.hash)) document.getElementById(location.hash.slice(1))?.scrollIntoView();
-  }, []);
+  useHashScroll();
   return (
     <div className="min-h-screen bg-white font-sans text-ew-ink">
       <Navbar onOpenLogin={onOpenLogin} />

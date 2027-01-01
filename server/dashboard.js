@@ -1,3 +1,4 @@
+import { homeChoice } from './site.js';
 import { z } from 'zod';
 import { claimPurchases } from './affiliates.js';
 import { audit, check, db, mobile, title, id } from './common.js';
@@ -139,6 +140,8 @@ export async function dashboard(req, res) {
       orderBy: { createdAt: 'desc' },
     });
     result.owner = req.owner;
+    result.home = await homeChoice();
+    result.homePages = await db.landingPage.findMany({ where: { productId: null }, orderBy: { createdAt: 'asc' } });
     result.paymentIssues = paymentIssues();
   } else if (me.affiliate) {
     result.referrals = await db.order.count({ where: { affiliateId: userId, status: 'PAID' } });

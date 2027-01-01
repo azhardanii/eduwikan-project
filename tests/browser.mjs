@@ -535,6 +535,7 @@ export default async function (base, users) {
         '/admin',
         '/admin/products',
         '/admin/access',
+        '/admin/landing',
         '/admin/users',
         '/admin/orders',
         '/admin/activity',

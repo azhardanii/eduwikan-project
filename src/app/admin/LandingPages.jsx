@@ -7,8 +7,9 @@ import { useAdmin } from './adminStore';
 import { Modal, inputCls } from './AdminPages';
 import { checkLanding } from './landingCheck';
 
-const action =
+export const action =
   'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-ew-line px-3.5 py-2 text-[15px] font-semibold text-ew-ink hover:bg-ew-bg disabled:cursor-not-allowed disabled:opacity-60';
+export const mainAction = `${action} border-transparent bg-ew-navy text-white hover:bg-ew-navy-deep`;
 const pick = `${action} cursor-pointer focus-within:outline focus-within:outline-2 focus-within:outline-ew-navy`;
 const shortSite = () => siteOrigin().replace(/^https?:\/\//, '');
 
@@ -25,7 +26,7 @@ function CopyLink({ slug, title }) {
     }
   }
   return (
-    <button type="button" onClick={copy} aria-label={'Salin link ' + title} className={`${action} border-transparent bg-ew-navy text-white hover:bg-ew-navy-deep`}>
+    <button type="button" onClick={copy} aria-label={'Salin link ' + title} className={mainAction}>
       {copied ? <Check className="h-4 w-4" aria-hidden="true" /> : <Copy className="h-4 w-4" aria-hidden="true" />}
       <span aria-live="polite">{copied ? 'Link tersalin' : 'Salin link'}</span>
     </button>
@@ -77,31 +78,32 @@ function EditForm({ page, onSave, onCancel }) {
       </label>
       {slug !== page.slug && <p className="text-sm text-ew-muted">Link lama berhenti berfungsi setelah disimpan. Bagikan ulang link yang baru.</p>}
       <div className="flex flex-wrap gap-2">
-        <button type="submit" className={`${action} border-transparent bg-ew-navy text-white hover:bg-ew-navy-deep`}>Simpan</button>
+        <button type="submit" className={mainAction}>Simpan</button>
         <button type="button" onClick={onCancel} className={action}>Batal</button>
       </div>
     </form>
   );
 }
 
-export function LandingPages({ product, onClose }) {
+/** Uploads landing pages for a product, or home pages when there is no product. */
+export function useUpload(product) {
   const { mutate } = useAdmin();
   const [busy, setBusy] = useState('');
   const [errors, setErrors] = useState([]);
   const [notes, setNotes] = useState({});
-  const [editing, setEditing] = useState(null);
-  const live = product.sellOnline && product.mayarActive;
 
   async function read(file) {
     if (!/\.html?$/i.test(file.name) || file.size > MAX_PDF_BYTES) throw Error('Pilih file .html hingga 25 MB.');
     const source = await file.text();
     if (!/<html[\s>]/i.test(source)) throw Error('Isinya bukan halaman HTML lengkap.');
     const { fileId } = await saveFile(new File([source], file.name, { type: 'text/html' }));
-    return { fileId, ...checkLanding(source, file.name, product.mayarUrl) };
+    return { fileId, ...checkLanding(source, file.name, product?.mayarUrl) };
   }
 
-  async function upload(files, page) {
+  /** Returns the ids that were saved. Passing a page replaces its file and keeps its link. */
+  async function send(files, page) {
     const failed = [];
+    const ids = [];
     setErrors([]);
     for (const file of files) {
       setBusy(`Mengunggah ${file.name}…`);
@@ -109,48 +111,41 @@ export function LandingPages({ product, onClose }) {
         const { fileId, title, notes: found } = await read(file);
         const id = page?.id || 'lp-' + crypto.randomUUID();
         const saved = await mutate('landings', id, {
-          productId: product.id,
+          productId: product?.id || null,
           fileId,
           title: page?.title || title,
           ...(page && { slug: page.slug }),
         });
         if (!saved) throw Error('Belum tersimpan. Coba unggah lagi.');
-        setNotes((all) => ({ ...all, [id]: found }));
+        // Home pages get a full test instead of these notes.
+        if (product) setNotes((all) => ({ ...all, [id]: found }));
+        ids.push(id);
       } catch (err) {
         failed.push(`${file.name}: ${err.message}`);
       }
     }
     setErrors(failed);
     setBusy('');
+    return ids;
   }
-  const choose = (page) => (e) => {
-    const files = [...e.target.files];
-    e.target.value = '';
-    if (files.length) upload(files, page);
-  };
+  return { busy, errors, notes, send };
+}
 
-  async function remove(page) {
-    const yes = await ask({
-      danger: true,
-      title: 'Hapus landing page ini?',
-      text: `Link ${shortSite()}/${page.slug} tidak bisa dibuka lagi. Produknya tetap ada.`,
-      confirm: 'Hapus',
-    });
-    if (yes) mutate('landings', page.id);
-  }
+const choose = (upload, page) => (e) => {
+  const files = [...e.target.files];
+  e.target.value = '';
+  if (files.length) upload.send(files, page);
+};
 
+export function UploadBox({ upload, label, help }) {
+  const { busy, errors } = upload;
   return (
-    <Modal wide title={'Landing page ' + product.short} onClose={onClose}>
-      {!live && (
-        <p className="mb-4 rounded-xl bg-amber-100 p-4 text-[15px]">
-          Produk ini sedang tidak dijual, jadi semua link di bawah belum bisa dibuka pengunjung.
-        </p>
-      )}
+    <>
       <label className={`${pick} w-full flex-col border-dashed px-5 py-6 text-center ${busy ? 'pointer-events-none opacity-60' : ''}`}>
         <Upload className="h-5 w-5" aria-hidden="true" />
-        <span>Unggah landing page (.html)</span>
-        <span className="text-sm font-normal text-ew-muted">Bisa pilih beberapa file. Tiap file langsung mendapat link sendiri.</span>
-        <input className="sr-only" type="file" multiple accept=".html,.htm,text/html" disabled={!!busy} onChange={choose()} />
+        <span>{label}</span>
+        <span className="text-sm font-normal text-ew-muted">{help}</span>
+        <input className="sr-only" type="file" multiple accept=".html,.htm,text/html" disabled={!!busy} onChange={choose(upload)} />
       </label>
       <p role="status" className={busy ? 'mt-3 text-[15px] font-semibold' : 'sr-only'}>{busy}</p>
       {errors.length > 0 && (
@@ -158,44 +153,81 @@ export function LandingPages({ product, onClose }) {
           {errors.map((text) => <li key={text} className="break-words">{text}</li>)}
         </ul>
       )}
+    </>
+  );
+}
 
-      <ul className="mt-5 divide-y divide-ew-line border-y border-ew-line">
-        {product.landings.map((page) => (
-          <li key={page.id} className="py-5">
-            <h3 className="break-words font-bold text-ew-ink">{page.title}</h3>
-            <PageLink slug={page.slug} />
-            {notes[page.id]?.map((text) => (
-              <p key={text} className="mt-2 flex gap-2 text-[15px] text-amber-800">
-                <CircleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                <span className="min-w-0 break-words">{text}</span>
-              </p>
-            ))}
-            {editing === page.id ? (
-              <EditForm
-                page={page}
-                onCancel={() => setEditing(null)}
-                onSave={async (form) => {
-                  if (await mutate('landings', page.id, { productId: product.id, fileId: page.fileId, ...form })) setEditing(null);
-                }}
-              />
-            ) : (
-              <div className="mt-3 flex flex-wrap gap-2">
-                <CopyLink slug={page.slug} title={page.title} />
-                <OpenPage slug={page.slug} title={page.title} />
-                <button type="button" onClick={() => setEditing(page.id)} aria-label={'Ubah link ' + page.title} className={action}>
-                  <Pencil className="h-4 w-4" aria-hidden="true" /> Ubah link
-                </button>
-                <label className={pick}>
-                  <Upload className="h-4 w-4" aria-hidden="true" /> Ganti file
-                  <input className="sr-only" type="file" accept=".html,.htm,text/html" aria-label={'Ganti file ' + page.title} disabled={!!busy} onChange={choose(page)} />
-                </label>
-                <button type="button" onClick={() => remove(page)} aria-label={'Hapus ' + page.title} className={`${action} text-rose-700 hover:bg-rose-50`}>
-                  <Trash2 className="h-4 w-4" aria-hidden="true" /> Hapus
-                </button>
-              </div>
-            )}
-          </li>
-        ))}
+export function LandingRows({ pages, upload, extra, badge, locked, children }) {
+  const { mutate } = useAdmin();
+  const [editing, setEditing] = useState(null);
+  async function remove(page) {
+    const yes = await ask({
+      danger: true,
+      title: 'Hapus landing page ini?',
+      text: `Link ${shortSite()}/${page.slug} tidak bisa dibuka lagi.${page.productId ? ' Produknya tetap ada.' : ''}`,
+      confirm: 'Hapus',
+    });
+    if (yes) mutate('landings', page.id);
+  }
+  return (
+    <ul className="mt-5 divide-y divide-ew-line border-y border-ew-line">
+      {pages.map((page) => (
+        <li key={page.id} className="py-5">
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="min-w-0 break-words font-bold text-ew-ink">{page.title}</h3>
+            {badge?.(page)}
+          </div>
+          <PageLink slug={page.slug} />
+          {upload.notes[page.id]?.map((text) => (
+            <p key={text} className="mt-2 flex gap-2 text-[15px] text-amber-800">
+              <CircleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              <span className="min-w-0 break-words">{text}</span>
+            </p>
+          ))}
+          {editing === page.id ? (
+            <EditForm
+              page={page}
+              onCancel={() => setEditing(null)}
+              onSave={async (form) => {
+                if (await mutate('landings', page.id, { productId: page.productId, fileId: page.fileId, ...form })) setEditing(null);
+              }}
+            />
+          ) : (
+            <div className="mt-3 flex flex-wrap gap-2">
+              {extra?.(page)}
+              {!extra && <CopyLink slug={page.slug} title={page.title} />}
+              <OpenPage slug={page.slug} title={page.title} />
+              <button type="button" onClick={() => setEditing(page.id)} aria-label={'Ubah link ' + page.title} className={action}>
+                <Pencil className="h-4 w-4" aria-hidden="true" /> Ubah link
+              </button>
+              {!locked?.(page) && <label className={pick}>
+                <Upload className="h-4 w-4" aria-hidden="true" /> Ganti file
+                <input className="sr-only" type="file" accept=".html,.htm,text/html" aria-label={'Ganti file ' + page.title} disabled={!!upload.busy} onChange={choose(upload, page)} />
+              </label>}
+              {!locked?.(page) && <button type="button" onClick={() => remove(page)} aria-label={'Hapus ' + page.title} className={`${action} text-rose-700 hover:bg-rose-50`}>
+                <Trash2 className="h-4 w-4" aria-hidden="true" /> Hapus
+              </button>}
+            </div>
+          )}
+        </li>
+      ))}
+      {children}
+    </ul>
+  );
+}
+
+export function LandingPages({ product, onClose }) {
+  const upload = useUpload(product);
+  const live = product.sellOnline && product.mayarActive;
+  return (
+    <Modal wide title={'Landing page ' + product.short} onClose={onClose}>
+      {!live && (
+        <p className="mb-4 rounded-xl bg-amber-100 p-4 text-[15px]">
+          Produk ini sedang tidak dijual, jadi semua link di bawah belum bisa dibuka pengunjung.
+        </p>
+      )}
+      <UploadBox upload={upload} label="Unggah landing page (.html)" help="Bisa pilih beberapa file. Tiap file langsung mendapat link sendiri." />
+      <LandingRows pages={product.landings} upload={upload}>
         <li className="py-5">
           <h3 className="font-bold text-ew-ink">Halaman bawaan Eduwikan</h3>
           <PageLink slug={product.slug} />
@@ -205,7 +237,7 @@ export function LandingPages({ product, onClose }) {
             <OpenPage slug={product.slug} title="halaman bawaan" />
           </div>
         </li>
-      </ul>
+      </LandingRows>
       <p className="mt-4 text-[15px] leading-relaxed text-ew-muted">
         Agar tombol di file HTML membuka pembayaran produk ini, isi linknya dengan <strong className="text-ew-ink">#beli</strong>. Link Mayar produk ini juga otomatis dialihkan ke pembayaran Eduwikan.
       </p>

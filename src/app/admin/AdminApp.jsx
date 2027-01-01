@@ -7,6 +7,7 @@ import {
   HandCoins,
   LayoutGrid,
   LogOut,
+  PanelTop,
   Menu,
   Package,
   Receipt,
@@ -20,11 +21,13 @@ import { AdminContext } from './adminStore';
 import { AffiliateAdminPage } from './AffiliateAdminPage';
 import { ActivityPage, OverviewPage, PaymentsPage, UsersPage } from './AdminPages';
 import { AccessPage, ProductsPage } from './CatalogAdminPages';
+import { HomePagesPage } from './HomePages';
 
 const NAV = [
   { to: '/admin', label: 'Ringkasan', icon: LayoutGrid, page: OverviewPage },
   { to: '/admin/users', label: 'Pengguna', icon: Users, page: UsersPage },
   { to: '/admin/products', label: 'Produk & Harga', icon: Package, page: ProductsPage },
+  { to: '/admin/landing', label: 'Halaman Utama', icon: PanelTop, page: HomePagesPage },
   { to: '/admin/access', label: 'File Akses', icon: FolderOpen, page: AccessPage },
   { to: '/admin/orders', label: 'Pembayaran', icon: Receipt, page: PaymentsPage },
   { to: '/admin/affiliates', label: 'Affiliate', icon: HandCoins, page: AffiliateAdminPage },

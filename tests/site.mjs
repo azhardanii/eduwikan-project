@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import express from 'express';
 import { chromium } from 'playwright-core';
+import { HOME_EXAMPLE } from '../src/app/admin/homePrompt.js';
 
 /** Product addresses and the split between the main domain and the app domain. */
 export async function siteFlow({ app, db, request, users, storage, real, base, browse }) {
@@ -60,6 +61,31 @@ export async function siteFlow({ app, db, request, users, storage, real, base, b
   await db.product.update({ where: { id: 'excel' }, data: { sellOnline: false } });
   assert.equal((await visit('/diskon-excel')).status, 404);
   await db.product.update({ where: { id: 'excel' }, data: { sellOnline: true } });
+
+  // The home page can be a built-in version or an uploaded page, and never goes down with the file storage.
+  const homeRow = { productId: null, title: 'Beranda AI' };
+  const homeFile = randomUUID();
+  storage[homeFile] = HOME_EXAMPLE;
+  const setHome = (value, status = 200, role = 'admin') => request('admin/settings/home', role, status, 'PUT', { value });
+  await add('lp-home', { ...homeRow, fileId: homeFile });
+  await setHome('v2', 403, 'member');
+  for (const bad of ['v9', 'lp-a']) await setHome(bad, 404);
+  await setHome('v2');
+  assert.match(await (await visit('/')).text(), /<meta name="home-page" content="v2">/);
+  await setHome('lp-home');
+  const uploaded = await visit('/?reff=dewi1', 'app.eduwikan.id');
+  assert.match(uploaded.headers.get('set-cookie'), /^referral=DEWI1\./);
+  assert.ok((await uploaded.text()).includes('data-daftar-produk'));
+  assert.match(await (await visit('/?v=1')).text(), /id="root"/);
+  assert.match(await (await visit('/excel')).text(), /content="upload"/);
+  assert.equal((await visit('/utama-1')).headers.get('x-robots-tag'), 'noindex');
+  await request('admin/landings/lp-home', 'admin', 409, 'DELETE');
+  await add('lp-home', { ...homeRow, fileId: randomUUID(), slug: 'utama-1' });
+  const fallback = await visit('/');
+  assert.equal(fallback.status, 200);
+  assert.match(await fallback.text(), /id="root"/);
+  await setHome('v1');
+  await request('admin/landings/lp-home', 'admin', 200, 'DELETE');
 
   // A second server with both domains set, as production runs after the DNS change.
   const shop = express().set('trust proxy', 1);
@@ -210,13 +236,102 @@ export async function siteFlow({ app, db, request, users, storage, real, base, b
       await tab.locator('.popup-confirm').click();
       await row.waitFor({ state: 'detached' });
       assert.equal((await visit('/excel-guru')).status, 404);
-      assert.deepEqual(errors, []);
+
+      // Every built-in version sells every product, and all its links lead somewhere.
+      const onSale = await request('products');
+      // The first tab is signed in as the admin by now.
+      const guest = await (await browser.newContext({ viewport: { width: 1366, height: 900 } })).newPage();
+      guest.setDefaultTimeout(10000);
+      await guest.route('https://**', (route) => route.abort());
+      guest.on('pageerror', (e) => errors.push(e.message));
+      const guestShot = (name) =>
+        process.env.PREVIEW_DIR && guest.screenshot({ path: process.env.PREVIEW_DIR + '/' + name + '.png', fullPage: true });
+      for (const version of ['v1', 'v2', 'v3']) {
+        await setHome(version);
+        for (const product of onSale) {
+          await guest.goto(main + '/?reff=dewi3');
+          if (version === 'v3') await guest.getByRole('button', { name: new RegExp('^' + product.title) }).click();
+          const buy = version === 'v1'
+            ? guest.locator('#produk article').filter({ hasText: product.title }).getByRole('button')
+            : guest.getByRole('button', { name: 'Beli ' + product.title });
+          await buy.click();
+          await guest.waitForURL((url) => url.origin === dashboard && url.pathname === '/login');
+        }
+        await guest.goto(main + '/');
+        await guest.getByText(onSale[0].title).first().waitFor();
+        const dead = await guest.evaluate(() =>
+          [...document.querySelectorAll('a')].map((a) => a.getAttribute('href')).filter((h) => !h || (h.startsWith('#') && h !== '#' && !document.getElementById(h.slice(1)))),
+        );
+        assert.deepEqual(dead, [], version);
+        await guest.goto(main + '/#produk');
+        await guest.waitForTimeout(600);
+        assert.ok(Math.abs(await guest.locator('#produk').evaluate((el) => el.getBoundingClientRect().top)) < 300, version);
+        await guest.evaluate(() => document.querySelectorAll('.reveal, [class*=reveal]').forEach((el) => el.scrollIntoView()));
+        await guestShot('home-' + version);
+        await guest.setViewportSize({ width: 320, height: 700 });
+        assert.ok((await guest.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 0, version + ' overflows');
+        await guestShot('home-' + version + '-320');
+        await guest.setViewportSize({ width: 1366, height: 900 });
+        await guest.goto(main + '/' + onSale[0].slug);
+        await guest.getByRole('navigation').getByRole('link', { name: 'Produk', exact: true }).first().click();
+        await guest.waitForURL(main + '/#produk');
+        await guest.locator('#produk').waitFor();
+      }
+
+      // The admin copies the prompt, is told what a broken page misses and publishes the page that passes.
+      await tab.goto(dashboard + '/admin/landing');
+      await tab.getByRole('button', { name: 'Salin prompt halaman utama' }).click();
+      await tab.getByText('Prompt tersalin').waitFor();
+      const prompt = await tab.evaluate(() => navigator.clipboard.readText());
+      for (const part of ['data-daftar-produk', 'KODE: belajar-excel', before.title, 'KODE: career']) assert.ok(prompt.includes(part), part);
+      await shot('home-admin');
+      const pick = tab.getByLabel(/Unggah halaman utama/);
+      const broken = HOME_EXAMPLE.replace('href="#tentang"', 'href="#hilang"')
+        .replace(' data-beli>', '>')
+        .replace('</body>', '<div style="width:900px">x</div><script>tidakAda()</script></body>');
+      await pick.setInputFiles({ name: 'rusak.html', mimeType: 'text/html', buffer: Buffer.from(broken) });
+      const test = tab.getByRole('dialog', { name: /^Uji/ });
+      for (const text of [/Tombol beli untuk/, /menuju #hilang/, /bergeser ke samping/, /tidakAda is not defined/]) await test.getByText(text).first().waitFor();
+      await shot('home-test-broken');
+      await test.getByRole('button', { name: 'Salin prompt perbaikan' }).click();
+      await test.getByText('Prompt tersalin').waitFor();
+      assert.match(await tab.evaluate(() => navigator.clipboard.readText()), /MASALAH YANG DITEMUKAN SISTEM\n- /);
+      await test.getByRole('button', { name: 'Tutup' }).click();
+      await tab.getByLabel('Atau tempel kode dari AI').fill('Ini hasilnya:\n```html\n' + HOME_EXAMPLE + '\n```');
+      await tab.getByRole('button', { name: 'Simpan dan uji kode ini' }).click();
+      await test.getByText(/^Lolos uji/).waitFor();
+      await shot('home-test-ok');
+      await test.getByRole('button', { name: 'Jadikan halaman utama' }).click();
+      await test.waitFor({ state: 'detached' });
+      await tab.setViewportSize({ width: 320, height: 700 });
+      assert.ok((await tab.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 0);
+      await shot('home-admin-320');
+
+      // Visitors buy every product from the uploaded home page with the affiliate code kept.
+      for (const product of onSale) {
+        await guest.goto(main + '/?reff=dewi4');
+        const card = guest.locator('.kartu').filter({ has: guest.getByRole('heading', { name: product.title }) });
+        assert.ok((await card.innerText()).includes('Rp' + product.price.toLocaleString('id-ID')));
+        await card.getByRole('button', { name: 'Beli sekarang' }).click();
+        await guest.waitForURL((url) => url.origin === dashboard && url.searchParams.get('buy') === product.id);
+        assert.match(await guest.evaluate(() => document.cookie), /referral=DEWI4\./);
+      }
+      await guest.goto(main + '/');
+      await guest.getByRole('link', { name: 'Lihat detail' }).first().click();
+      await guest.getByRole('link', { name: 'Eduwikan beranda' }).click();
+      await guest.locator('.kartu').first().waitFor();
+      await guest.goto(main + '/');
+      await guest.locator('.kartu').first().waitFor();
+      await guestShot('home-upload');
+      // The broken upload above fails on purpose.
+      assert.deepEqual(errors.filter((text) => text !== 'tidakAda is not defined'), []);
     } finally {
       await browser.close();
     }
   }
   server.close();
   server.closeAllConnections();
+  await db.setting.deleteMany();
   await db.landingPage.deleteMany();
   delete process.env.SUPABASE_SERVICE_ROLE_KEY;
   await put('');

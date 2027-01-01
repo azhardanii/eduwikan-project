@@ -26,6 +26,8 @@ app.use(
           'https://www.youtube.com',
           'https://www.youtube-nocookie.com',
           'https://*.myr.id',
+          // The admin area tests uploaded landing pages in a frame.
+          ...(process.env.SITE_ORIGIN ? [process.env.SITE_ORIGIN] : []),
         ],
         'worker-src': ["'self'", 'blob:'],
         'script-src': ["'self'", "'wasm-unsafe-eval'"],

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCatalog, useHashScroll } from '../../components/useCatalog';
 import { IntroLoader } from '../../components/IntroLoader';
 import { Navbar } from '../../components/Navbar';
 import { HeroSection } from '../../components/HeroSection';
@@ -8,10 +8,10 @@ import { ProductsSection } from '../../components/ProductsSection';
 import { TestimonialsSection } from '../../components/TestimonialsSection';
 import { FounderContactSection } from '../../components/FounderContactSection';
 import { Footer } from '../../components/Footer';
-import { CheckoutReminderModal } from '../../components/CheckoutReminderModal';
 
 export function V3Page({ onOpenLogin, showIntro = true }) {
-  const [checkoutProduct, setCheckoutProduct] = useState(null);
+  const products = useCatalog();
+  useHashScroll();
 
   return (
     <div className="min-h-screen bg-edu-ivory text-edu-ink">
@@ -21,15 +21,11 @@ export function V3Page({ onOpenLogin, showIntro = true }) {
         <HeroSection />
         <BentoMetricsSection />
         <FeatureSplitSection />
-        <ProductsSection onCheckoutProduct={setCheckoutProduct} />
+        <ProductsSection products={products} />
         <TestimonialsSection />
         <FounderContactSection />
       </main>
-      <Footer onCheckoutProduct={setCheckoutProduct} />
-      <CheckoutReminderModal
-        product={checkoutProduct}
-        onClose={() => setCheckoutProduct(null)}
-      />
+      <Footer products={products} />
     </div>
   );
 }

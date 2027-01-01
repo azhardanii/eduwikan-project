@@ -1,17 +1,21 @@
 import { useState } from 'react';
 import { ArrowUpRight, Play, X } from 'lucide-react';
-import { PRODUCTS } from '../../data/eduwikanData';
+import { buyProduct, catalogMessage } from '../../components/useCatalog';
+import { formatRupiah } from '../../data/appData';
+import { BUNDLE } from '../../data/eduwikanData';
+import { linkProps } from '../../router';
 import { assetUrl } from '../../utils/assetUrl';
 
-export function V2ServicesBento({ onCheckoutProduct }) {
+export function V2ServicesBento({ products }) {
   const [videoOpen, setVideoOpen] = useState(false);
+  const count = products?.length || 1;
 
   return (
     <section
       id="v2-produk"
       className="scroll-mt-20 bg-[#061129] py-16 text-white sm:py-24"
     >
-      <div className="mx-auto max-w-6xl px-4 sm:px-8">
+      <div id="produk" className="mx-auto max-w-6xl scroll-mt-24 px-4 sm:px-8">
         {/* Heading Row */}
         <div className="grid gap-6 lg:grid-cols-12 lg:items-end">
           <div className="lg:col-span-4">
@@ -31,10 +35,10 @@ export function V2ServicesBento({ onCheckoutProduct }) {
           </div>
         </div>
 
-        {/* Asymmetric 6-Cell Bento Grid */}
+        {/* Product grid between two photos */}
         <div className="mt-10 grid gap-4 md:grid-cols-3">
           {/* Cell 1: Photo */}
-          <div className="h-[235px] overflow-hidden rounded-[22px] border border-white/10">
+          <div className="h-[235px] overflow-hidden md:h-auto md:min-h-[235px] rounded-[22px] border border-white/10">
             <img
               src={assetUrl('images/feature-workspace.png')}
               alt="Belajar Excel dan bisnis dari ruang kerja nyaman"
@@ -42,71 +46,46 @@ export function V2ServicesBento({ onCheckoutProduct }) {
             />
           </div>
 
-          {/* Cell 2: Product 1 */}
-          <div className="flex h-[235px] flex-col justify-between rounded-[22px] border border-white/10 bg-gradient-to-br from-[#0D214D] to-[#081635] p-6">
-            <div>
-              <h3 className="text-base font-bold text-white">
-                Belajar Excel dari 0
-              </h3>
-              <p className="mt-2 text-xs leading-relaxed text-white/65">
-                Materi bertahap dari fungsi dasar, VLOOKUP, hingga studi kasus kerja admin
-                sehari-hari yang langsung bisa kamu praktikkan.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => onCheckoutProduct?.(PRODUCTS[0])}
-              className="inline-flex w-fit items-center gap-1.5 rounded-full border border-white/25 px-4 py-2 text-[11px] font-semibold text-white transition-colors hover:border-edu-sun hover:bg-edu-sun hover:text-edu-ink"
-            >
-              <span>Dapatkan Akses</span>
-              <ArrowUpRight className="h-3.5 w-3.5" />
-            </button>
-          </div>
-
-          {/* Cell 3: Product 2 */}
-          <div className="flex h-[235px] flex-col justify-between rounded-[22px] border border-white/10 bg-gradient-to-br from-[#0D214D] to-[#081635] p-6">
-            <div>
-              <h3 className="text-base font-bold text-white">
-                Template Keuangan &amp; Bisnis
-              </h3>
-              <p className="mt-2 text-xs leading-relaxed text-white/65">
-                Template laporan keuangan siap pakai untuk UMKM &amp; freelancer. Kamu tinggal isi
-                angka, jurnal dan arus kas langsung terhitung rapi.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => onCheckoutProduct?.(PRODUCTS[1])}
-              className="inline-flex w-fit items-center gap-1.5 rounded-full border border-white/25 px-4 py-2 text-[11px] font-semibold text-white transition-colors hover:border-edu-sun hover:bg-edu-sun hover:text-edu-ink"
-            >
-              <span>Dapatkan Akses</span>
-              <ArrowUpRight className="h-3.5 w-3.5" />
-            </button>
-          </div>
-
-          {/* Cell 4: Product 3 */}
-          <div className="flex h-[235px] flex-col justify-between rounded-[22px] border border-white/10 bg-gradient-to-br from-[#0D214D] to-[#081635] p-6">
-            <div>
-              <h3 className="text-base font-bold text-white">
-                CV &amp; Persiapan Karier
-              </h3>
-              <p className="mt-2 text-xs leading-relaxed text-white/65">
-                Satu paket CV ATS-friendly, portofolio, surat lamaran, body email HR, hingga contekan
-                wawancara dan job tracker.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => onCheckoutProduct?.(PRODUCTS[2])}
-              className="inline-flex w-fit items-center gap-1.5 rounded-full border border-white/25 px-4 py-2 text-[11px] font-semibold text-white transition-colors hover:border-edu-sun hover:bg-edu-sun hover:text-edu-ink"
-            >
-              <span>Dapatkan Akses</span>
-              <ArrowUpRight className="h-3.5 w-3.5" />
-            </button>
-          </div>
+          {products?.length ? (
+            products.map((product) => (
+              <article
+                key={product.id}
+                className="flex min-h-[235px] min-w-0 flex-col justify-between gap-5 rounded-[22px] border border-white/10 bg-gradient-to-br from-[#0D214D] to-[#081635] p-6"
+              >
+                <div>
+                  <h3 className="break-words text-base font-bold text-white">{product.title}</h3>
+                  <p className="mt-2 line-clamp-4 break-words text-sm leading-relaxed text-white/75">{product.tagline}</p>
+                </div>
+                <div>
+                  <p className="text-xl font-extrabold text-edu-sun">{formatRupiah(product.price)}</p>
+                  <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2">
+                    <button
+                      type="button"
+                      onClick={() => buyProduct(product)}
+                      aria-label={'Beli ' + product.title}
+                      className="inline-flex min-h-11 items-center rounded-full bg-edu-sun px-5 text-sm font-bold text-edu-ink transition-colors hover:bg-edu-sun-hover"
+                    >
+                      {product.available ? 'Beli sekarang' : 'Lihat di dashboard'}
+                    </button>
+                    <a
+                      {...linkProps('/' + product.slug)}
+                      aria-label={'Lihat detail ' + product.title}
+                      className="inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4"
+                    >
+                      Lihat detail
+                    </a>
+                  </div>
+                </div>
+              </article>
+            ))
+          ) : (
+            <p role="status" className="flex min-h-[235px] items-center justify-center rounded-[22px] border border-white/10 p-6 text-center">
+              {catalogMessage(products)}
+            </p>
+          )}
 
           {/* Cell 5: Product 4 (Bundling All-in-One) */}
-          <div className="flex h-[235px] flex-col justify-between rounded-[22px] border border-edu-sun/35 bg-gradient-to-br from-[#132E6B] to-[#0B1F47] p-6">
+          <div className="flex min-h-[235px] gap-5 flex-col justify-between rounded-[22px] border border-edu-sun/35 bg-gradient-to-br from-[#132E6B] to-[#0B1F47] p-6">
             <div>
               <span className="inline-block rounded-full bg-edu-sun px-2.5 py-0.5 text-[10px] font-extrabold text-edu-ink">
                 HEMAT ALL-IN-ONE
@@ -119,24 +98,27 @@ export function V2ServicesBento({ onCheckoutProduct }) {
                 paket hemat dengan akses selamanya.
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => onCheckoutProduct?.(PRODUCTS[3])}
-              className="inline-flex w-fit items-center gap-1.5 rounded-full bg-edu-sun px-4 py-2 text-[11px] font-bold text-edu-ink shadow-sun transition-colors hover:bg-edu-sun-hover"
+            <a
+              href={BUNDLE.href}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex w-fit items-center gap-1.5 rounded-full bg-edu-sun min-h-11 px-4 py-2 text-sm font-bold text-edu-ink shadow-sun transition-colors hover:bg-edu-sun-hover"
             >
-              <span>Ambil Bundling</span>
+              <span>Tanya paket bundling</span>
               <ArrowUpRight className="h-3.5 w-3.5" />
-            </button>
+            </a>
           </div>
 
-          {/* Cell 6: Photo */}
-          <div className="h-[235px] overflow-hidden rounded-[22px] border border-white/10">
-            <img
-              src={assetUrl('images/bento-student.png')}
-              alt="Pembelajar Eduwikan siap praktik"
-              className="h-full w-full object-cover object-top transition-transform duration-700 hover:scale-105"
-            />
-          </div>
+          {/* The photo only fills space left in the last row. */}
+          {count % 3 !== 1 && (
+            <div className={`h-[235px] overflow-hidden rounded-[22px] border border-white/10 md:h-auto md:min-h-[235px] ${count % 3 === 2 ? 'md:col-span-2' : ''}`}>
+              <img
+                src={assetUrl('images/bento-student.png')}
+                alt="Pembelajar Eduwikan siap praktik"
+                className="h-full w-full object-cover object-top transition-transform duration-700 hover:scale-105"
+              />
+            </div>
+          )}
         </div>
 
         {/* Wide Cinematic Video Banner with Full-Circle Spinning Text */}

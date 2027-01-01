@@ -3,7 +3,7 @@ import { CheckCircle2, CircleAlert, ClipboardPaste, Copy } from 'lucide-react';
 import { notify } from '../popup';
 import { extractHtml, newPrompt, repairPrompt } from './lessonPrompt';
 
-function CopyPrompt({ text, children, secondary }) {
+export function CopyPrompt({ text, children, secondary, className }) {
   const [copied, setCopied] = useState(false);
   const [manual, setManual] = useState(false);
   async function copy() {
@@ -17,7 +17,7 @@ function CopyPrompt({ text, children, secondary }) {
   }
   return (
     <>
-      <button type="button" className={'action ' + (secondary ? 'secondary' : '')} onClick={copy}>
+      <button type="button" className={className || 'action ' + (secondary ? 'secondary' : '')} onClick={copy}>
         {copied ? <CheckCircle2 size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
         <span aria-live="polite">{copied ? 'Prompt tersalin' : children}</span>
       </button>

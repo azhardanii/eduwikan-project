@@ -1,75 +1,17 @@
 import { useState } from 'react';
-import {
-  ArrowUpRight,
-  Briefcase,
-  Check,
-  FileSpreadsheet,
-  Layers,
-  LayoutTemplate,
-  MessageCircle,
-  Sparkles,
-  TrendingUp,
-} from 'lucide-react';
-import { PRODUCTS } from '../data/eduwikanData';
+import { Briefcase, Check, FileSpreadsheet, LayoutTemplate, MessageCircle, Package, Sparkles } from 'lucide-react';
+import { formatRupiah } from '../data/appData';
+import { BUNDLE } from '../data/eduwikanData';
+import { linkProps } from '../router';
+import { buyProduct, catalogMessage } from './useCatalog';
 import { Reveal } from './Reveal';
 import { WaveTransition } from './WaveTransition';
 
-const CORE_PRODUCTS = PRODUCTS.slice(0, 4);
+const ICONS = { excel: FileSpreadsheet, accounting: LayoutTemplate, career: Briefcase };
 
-const PRODUCT_META = {
-  'excel-dari-0': {
-    badge: 'Skill Fundamental',
-    icon: FileSpreadsheet,
-    tagline: 'Dari nol hingga percaya diri mengolah data kerja.',
-    previewTitle: 'Workbook Praktik Admin & Olah Data',
-    formula: '=VLOOKUP(B4, Master_Produk!A:D, 3, FALSE)',
-    stats: [
-      { label: 'Level', value: 'Pemula → Mahir' },
-      { label: 'Format', value: 'Video + File Latihan' },
-    ],
-  },
-  'template-keuangan': {
-    badge: 'Paling Laris',
-    icon: LayoutTemplate,
-    tagline: 'Jurnal, arus kas, dan laporan laba rugi jalan otomatis.',
-    previewTitle: 'Dashboard Arus Kas & Laba Rugi UMKM',
-    formula: 'Saldo & Laba Bersih Otomatis Terhitung',
-    stats: [
-      { label: 'Cocok Untuk', value: 'UMKM & Freelancer' },
-      { label: 'Update', value: 'Gratis Selamanya' },
-    ],
-  },
-  'cv-karier': {
-    badge: 'Paket Lengkap',
-    icon: Briefcase,
-    tagline: 'Siap kirim lamaran profesional & hadapi wawancara kerja.',
-    previewTitle: 'ATS Resume + Interview Kit + Job Tracker',
-    formula: 'Lolos Screening ATS & HR Lebih Cepat',
-    stats: [
-      { label: 'Isi Paket', value: '5+ Berkas Siap Edit' },
-      { label: 'Bonus', value: 'Contekan Interview' },
-    ],
-  },
-  'bundling-all-in': {
-    badge: 'Hemat All-in-One',
-    icon: Layers,
-    tagline: 'Semua produk Eduwikan (Excel + Keuangan + Karier) dalam 1 paket.',
-    previewTitle: 'Bundling Lengkap 3 Pilar Skill Eduwikan',
-    formula: 'Excel + Template Bisnis + Paket Karier',
-    stats: [
-      { label: 'Cakupan', value: 'Semua Produk Eduwikan' },
-      { label: 'Akses', value: 'Sekali Bayar Selamanya' },
-    ],
-  },
-};
-
-export function ProductsSection({ onCheckoutProduct }) {
-  // Default to #2 (Template Keuangan & Bisnis — Paling Laris)
-  const [selectedId, setSelectedId] = useState('template-keuangan');
-  const activeProduct =
-    CORE_PRODUCTS.find((p) => p.id === selectedId) || CORE_PRODUCTS[1];
-  const meta = PRODUCT_META[activeProduct.id];
-  const ActiveIcon = meta.icon;
+export function ProductsSection({ products }) {
+  const [selectedId, setSelectedId] = useState('');
+  const active = products && (products.find((p) => p.id === selectedId) || products[0]);
 
   return (
     <section
@@ -121,236 +63,95 @@ export function ProductsSection({ onCheckoutProduct }) {
 
         {/* Interactive Split Product Showcase */}
         <div className="mt-14 grid items-center gap-10 lg:grid-cols-12 lg:gap-12">
-          {/* Left: Interactive Selector List (non-boxy open tracks) */}
-          <div className="lg:col-span-5 space-y-3">
-            {CORE_PRODUCTS.map((product) => {
-              const isSelected = product.id === selectedId;
-              const ItemIcon = PRODUCT_META[product.id].icon;
-
-              return (
-                <button
-                  key={product.id}
-                  type="button"
-                  onClick={() => setSelectedId(product.id)}
-                  className={`group relative w-full rounded-2xl p-5 text-left transition-all duration-300 ${
-                    isSelected
-                      ? 'bg-white text-edu-ink shadow-glow translate-x-1 sm:translate-x-2'
-                      : 'bg-white/[0.06] text-white hover:bg-white/[0.12]'
-                  }`}
-                >
-                  {/* Active left sun indicator bar */}
-                  {isSelected && (
-                    <span className="absolute left-0 top-4 bottom-4 w-1.5 rounded-r-full bg-edu-sun" />
-                  )}
-
-                  <div className="flex items-start gap-4">
-                    <span
-                      className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl transition-colors ${
-                        isSelected
-                          ? 'bg-edu-ocean text-edu-sun'
-                          : 'bg-white/10 text-edu-sun group-hover:bg-edu-sun group-hover:text-edu-ink'
+          {!active ? (
+            <p role="status" className="py-16 text-center lg:col-span-12">{catalogMessage(products)}</p>
+          ) : (
+            <>
+              <div className="min-w-0 space-y-3 lg:col-span-5" role="group" aria-label="Pilih produk">
+                {products.map((product) => {
+                  const selected = product === active;
+                  const Icon = ICONS[product.id] || Package;
+                  return (
+                    <button
+                      key={product.id}
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() => setSelectedId(product.id)}
+                      className={`flex w-full items-start gap-4 rounded-2xl p-5 text-left transition-colors ${
+                        selected ? 'bg-white text-edu-ink' : 'bg-white/[0.06] text-white hover:bg-white/[0.12]'
                       }`}
                     >
-                      <ItemIcon className="h-5 w-5" />
-                    </span>
-
-                    <div className="flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span
-                          className={`text-[11px] font-bold tracking-wider uppercase ${
-                            isSelected ? 'text-edu-ocean' : 'text-edu-sun/90'
-                          }`}
-                        >
-                          0{product.number}
-                        </span>
-                        {product.featured && (
-                          <span className="rounded-full bg-edu-sun px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-edu-ink">
-                            Paling Laris
-                          </span>
-                        )}
-                        {product.bundle && (
-                          <span className="rounded-full bg-edu-sun/20 border border-edu-sun/50 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-edu-sun">
-                            Semua Produk
-                          </span>
-                        )}
-                      </div>
-
-                      <h3 className="mt-1 text-lg font-bold tracking-tight">
-                        {product.title}
-                      </h3>
-                      <p
-                        className={`mt-1 text-xs leading-relaxed ${
-                          isSelected ? 'text-edu-slate' : 'text-white/70'
+                      <span
+                        className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-edu-sun ${
+                          selected ? 'bg-edu-ocean' : 'bg-white/10'
                         }`}
                       >
-                        {PRODUCT_META[product.id].tagline}
-                      </p>
-                    </div>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Right: Dynamic Floating Pop-Out Interactive Product Preview Stage */}
-          <div className="lg:col-span-7 min-w-0">
-            <div
-              key={activeProduct.id}
-              className="animate-fade-slide relative rounded-[28px] sm:rounded-[32px] bg-gradient-to-br from-edu-ocean via-[#193F85] to-edu-ocean-deep p-5 sm:p-10 shadow-glow border border-white/15"
-            >
-              {/* Floating Interactive Mockup Header Pop-Out */}
-              <div className="relative overflow-hidden rounded-2xl bg-edu-ocean-deep/75 p-5 sm:p-6 backdrop-blur-xl border border-white/10">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex items-center gap-2.5">
-                    <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-edu-sun text-edu-ink">
-                      <ActiveIcon className="h-4 w-4" />
-                    </span>
-                    <span className="text-xs font-bold tracking-wide text-white/90">
-                      {meta.previewTitle}
-                    </span>
-                  </div>
-                  <span className="rounded-full bg-edu-sun/20 px-3 py-1 text-[11px] font-bold text-edu-sun">
-                    {meta.badge}
-                  </span>
-                </div>
-
-                {/* Tailored Animated Live Visual Preview per Product */}
-                {activeProduct.id === 'excel-dari-0' && (
-                  <div className="mt-5 space-y-2.5">
-                    <div className="flex items-center gap-2 rounded-xl bg-white/10 px-3.5 py-2 font-mono text-xs text-edu-sun">
-                      <span className="text-white/50">fx</span>
-                      <span className="truncate">{meta.formula}</span>
-                    </div>
-                    <div className="grid grid-cols-3 gap-2 text-[11px]">
-                      <div className="rounded-lg bg-white/10 px-3 py-2 text-white/80">
-                        Kode Data
-                      </div>
-                      <div className="rounded-lg bg-white/10 px-3 py-2 text-white/80">
-                        Rekap Otomatis
-                      </div>
-                      <div className="rounded-lg bg-edu-sun/25 px-3 py-2 font-bold text-edu-sun animate-pulse">
-                        Valid ✓
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {activeProduct.id === 'template-keuangan' && (
-                  <div className="mt-5 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-                    <div>
-                      <p className="text-[11px] text-white/60">Otomatisasi Laporan</p>
-                      <p className="mt-0.5 flex items-center gap-1.5 text-lg font-extrabold text-edu-sun">
-                        <TrendingUp className="h-4 w-4" />
-                        <span>{meta.formula}</span>
-                      </p>
-                    </div>
-                    <div className="flex items-end gap-1.5 h-12">
-                      {[40, 62, 54, 82, 100].map((h, i) => (
-                        <span
-                          key={i}
-                          style={{ height: `${h}%` }}
-                          className={`w-3.5 rounded-t-md ${
-                            i === 4 ? 'bg-edu-sun' : 'bg-white/25'
-                          }`}
-                        />
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {activeProduct.id === 'cv-karier' && (
-                  <div className="mt-5 grid gap-2.5 sm:grid-cols-3">
-                    {['CV ATS-Friendly', 'Body Email HR', 'Contekan Interview'].map(
-                      (tag, i) => (
-                        <div
-                          key={tag}
-                          className={`rounded-xl px-3 py-2.5 text-xs font-bold ${
-                            i === 0
-                              ? 'bg-edu-sun text-edu-ink'
-                              : 'bg-white/10 text-white/90'
-                          }`}
-                        >
-                          {tag}
-                        </div>
-                      )
-                    )}
-                  </div>
-                )}
-
-                {activeProduct.id === 'bundling-all-in' && (
-                  <div className="mt-5 grid gap-2.5 sm:grid-cols-3">
-                    {[
-                      { name: 'Excel dari 0', sub: 'Kelas + Latihan' },
-                      { name: 'Template Bisnis', sub: 'Laporan Otomatis' },
-                      { name: 'CV & Karier', sub: 'Berkas + Interview' },
-                    ].map((mod) => (
-                      <div
-                        key={mod.name}
-                        className="rounded-xl border border-edu-sun/35 bg-edu-sun/15 px-3.5 py-2.5"
-                      >
-                        <p className="text-xs font-bold text-edu-sun">{mod.name}</p>
-                        <p className="mt-0.5 text-[11px] text-white/80">{mod.sub}</p>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              {/* Product Details + Highlights */}
-              <div className="mt-7">
-                <h3 className="text-2xl font-bold tracking-tight sm:text-3xl">
-                  {activeProduct.title}
-                </h3>
-                <p className="mt-2.5 text-sm leading-relaxed text-white/80">
-                  {activeProduct.subtitle}
-                </p>
-
-                <ul className="mt-6 grid gap-3 sm:grid-cols-2">
-                  {activeProduct.highlights?.map((item) => (
-                    <li
-                      key={item}
-                      className="flex items-start gap-2.5 text-xs sm:text-[13px] text-white/90"
-                    >
-                      <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-edu-sun text-edu-ink">
-                        <Check className="h-3 w-3 stroke-[3]" />
+                        <Icon className="h-5 w-5" aria-hidden="true" />
                       </span>
-                      <span>{item}</span>
-                    </li>
-                  ))}
-                </ul>
+                      <span className="min-w-0">
+                        <span className="block break-words text-lg font-bold leading-snug">{product.title}</span>
+                        <span className={`mt-1 block text-[15px] ${selected ? 'text-edu-slate' : 'text-white/80'}`}>
+                          {formatRupiah(product.price)}
+                        </span>
+                      </span>
+                    </button>
+                  );
+                })}
+                <a
+                  href={BUNDLE.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-11 items-center px-1 text-[15px] font-semibold underline underline-offset-4"
+                >
+                  Mau semua produk? Tanya paket bundling
+                </a>
+              </div>
 
-                {/* Bottom Action Bar */}
-                <div className="mt-8 flex flex-wrap items-center justify-between gap-4 border-t border-white/15 pt-6">
-                  <div className="flex flex-wrap gap-6">
-                    {meta.stats.map((st) => (
-                      <div key={st.label}>
-                        <p className="text-[10px] uppercase tracking-wider text-white/55">
-                          {st.label}
-                        </p>
-                        <p className="text-xs font-bold text-white">{st.value}</p>
-                      </div>
-                    ))}
+              <div
+                key={active.id}
+                className="animate-fade-slide min-w-0 rounded-[28px] border border-white/15 bg-gradient-to-br from-edu-ocean via-[#193F85] to-edu-ocean-deep p-6 sm:p-10 lg:col-span-7"
+              >
+                <h3 className="break-words text-2xl font-bold tracking-tight sm:text-3xl">{active.title}</h3>
+                {active.tagline && <p className="mt-3 break-words text-[15px] leading-relaxed text-white/85">{active.tagline}</p>}
+                {active.contents.length > 0 && (
+                  <>
+                    <p className="mt-7 font-bold">Yang kamu dapatkan</p>
+                    <ul className="mt-3 grid gap-3 sm:grid-cols-2">
+                      {active.contents.map((item, i) => (
+                        <li key={i} className="flex min-w-0 items-start gap-2.5 text-[15px]">
+                          <Check className="mt-1 h-4 w-4 shrink-0 text-edu-sun" aria-hidden="true" />
+                          <span className="min-w-0 break-words">{item.title}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                )}
+                <div className="mt-8 flex flex-wrap items-center justify-between gap-5 border-t border-white/15 pt-6">
+                  <p>
+                    <span className="block text-3xl font-extrabold">{formatRupiah(active.price)}</span>
+                    <span className="text-sm text-white/80">Sekali bayar</span>
+                  </p>
+                  <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+                    <a
+                      {...linkProps('/' + active.slug)}
+                      aria-label={'Lihat detail ' + active.title}
+                      className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4"
+                    >
+                      Lihat detail
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => buyProduct(active)}
+                      aria-label={'Beli ' + active.title}
+                      className="inline-flex min-h-12 items-center rounded-full bg-edu-sun px-7 font-bold text-edu-ink transition-colors hover:bg-edu-sun-hover"
+                    >
+                      {active.available ? 'Beli sekarang' : 'Lihat di dashboard'}
+                    </button>
                   </div>
-
-                  <a
-                    href={activeProduct.href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={(e) => {
-                      if (onCheckoutProduct) {
-                        e.preventDefault();
-                        onCheckoutProduct(activeProduct);
-                      }
-                    }}
-                    className="group inline-flex items-center justify-center gap-2 rounded-full bg-edu-sun px-7 py-3.5 text-sm font-bold text-edu-ink shadow-sun transition-all hover:bg-edu-sun-hover hover:-translate-y-0.5"
-                  >
-                    <span>{activeProduct.bundle ? 'Pesan Bundling' : 'Akses Sekarang'}</span>
-                    <ArrowUpRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-                  </a>
                 </div>
               </div>
-            </div>
-          </div>
+            </>
+          )}
         </div>
       </div>
 

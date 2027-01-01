@@ -1,3 +1,4 @@
+import { homePage } from './domains';
 import { rememberReferral } from './referral';
 import { useEffect, useState, lazy, Suspense } from 'react';
 import { NetworkProgress, PageLoading } from './app/Loading'
@@ -115,7 +116,7 @@ export default function App() {
     );
   const onOpenLogin = () => navigate('/login');
   if (/^\/[\w-]+$/.test(path)) return <ProductPage key={path} slug={path.slice(1)} onOpenLogin={onOpenLogin} />;
-  const variant = params.get('v');
+  const variant = params.get('v') || homePage();
   if (['2', 'v2'].includes(variant))
     return (
       <Suspense fallback={null}>

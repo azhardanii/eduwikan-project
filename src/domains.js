@@ -1,4 +1,8 @@
-const meta = (name) => document.querySelector('meta[name="' + name + '"]')?.content || window.location.origin;
+const read = (name) => document.querySelector('meta[name="' + name + '"]')?.content;
+const meta = (name) => read(name) || window.location.origin;
+
+/** The home page the admin chose: v1, v2, v3 or "upload" for an uploaded file. */
+export const homePage = () => read('home-page') || 'v1';
 
 /** Landing pages and affiliate links use this address. */
 export const siteOrigin = () => meta('site-origin');

@@ -1,10 +1,8 @@
 import { Instagram, Mail, Music2, Phone } from 'lucide-react';
-import { PRODUCTS } from '../data/eduwikanData';
+import { linkProps } from '../router';
 import { assetUrl } from '../utils/assetUrl';
 
-const FOOTER_PRODUCTS = PRODUCTS.slice(0, 4);
-
-export function Footer({ onCheckoutProduct }) {
+export function Footer({ products }) {
   return (
     <footer className="relative overflow-hidden bg-edu-ocean-deep text-white">
       <div className="mx-auto max-w-6xl px-5 pt-16 pb-8 sm:px-8">
@@ -61,19 +59,11 @@ export function Footer({ onCheckoutProduct }) {
           <div className="lg:col-span-3">
             <h2 className="text-xs font-bold uppercase tracking-wider text-edu-sun">Produk Utama</h2>
             <ul className="mt-3.5 space-y-2.5 text-xs text-white/70">
-              {FOOTER_PRODUCTS.map((product) => (
+              {(products || []).map((product) => (
                 <li key={product.id}>
                   <a
-                    href={product.href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={(e) => {
-                      if (onCheckoutProduct) {
-                        e.preventDefault();
-                        onCheckoutProduct(product);
-                      }
-                    }}
-                    className="transition-colors hover:text-white"
+                    {...linkProps('/' + product.slug)}
+                    className="inline-flex min-h-11 items-center break-words transition-colors hover:text-white"
                   >
                     {product.title}
                   </a>

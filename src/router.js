@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { otherDomain } from './domains';
+import { homePage, otherDomain } from './domains';
 
 export const BASE_PATH = (import.meta.env.BASE_URL || '/').replace(/\/+$/, '');
 
@@ -31,6 +31,11 @@ export function navigate(to, { replace = false } = {}) {
   const other = otherDomain(path || '/');
   if (other) {
     window.location[replace ? 'replace' : 'assign'](other + url);
+    return;
+  }
+  // An uploaded home page is a separate document that only the server can open.
+  if ((path || '/') === '/' && !query && homePage() === 'upload' && getSubPath() !== '/') {
+    window.location[replace ? 'replace' : 'assign'](url);
     return;
   }
   window.history[replace ? 'replaceState' : 'pushState']({}, '', url);

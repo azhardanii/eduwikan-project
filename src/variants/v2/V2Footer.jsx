@@ -1,10 +1,9 @@
-import { ArrowUpRight, Instagram, Mail, MessageCircle, Music2 } from 'lucide-react';
-import { CONTACTS, PRODUCTS } from '../../data/eduwikanData';
+import { Instagram, Mail, MessageCircle, Music2 } from 'lucide-react';
+import { CONTACTS } from '../../data/eduwikanData';
+import { linkProps } from '../../router';
 import { assetUrl } from '../../utils/assetUrl';
 
-const FOOTER_PRODUCTS = PRODUCTS.slice(0, 4);
-
-export function V2Footer({ onCheckoutProduct }) {
+export function V2Footer({ products }) {
   return (
     <footer
       id="v2-kontak"
@@ -38,22 +37,13 @@ export function V2Footer({ onCheckoutProduct }) {
               Produk Eduwikan
             </h2>
             <ul className="mt-4 space-y-2.5 text-xs text-white/70">
-              {FOOTER_PRODUCTS.map((product) => (
+              {(products || []).map((product) => (
                 <li key={product.id}>
                   <a
-                    href={product.href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={(e) => {
-                      if (onCheckoutProduct) {
-                        e.preventDefault();
-                        onCheckoutProduct(product);
-                      }
-                    }}
-                    className="inline-flex items-center gap-1 transition-colors hover:text-edu-sun"
+                    {...linkProps('/' + product.slug)}
+                    className="inline-flex min-h-11 items-center break-words transition-colors hover:text-edu-sun"
                   >
-                    <span>{product.title}</span>
-                    <ArrowUpRight className="h-3 w-3 opacity-60" />
+                    {product.title}
                   </a>
                 </li>
               ))}

@@ -1,92 +1,9 @@
 import { assetUrl } from '../utils/assetUrl';
 
-export const PRODUCTS = [
-  {
-    id: 'excel-dari-0',
-    number: 1,
-    title: 'Belajar Excel dari 0',
-    subtitle:
-      'Modul online bertahap dari dasar, studi kasus kerja admin nyata, dan shortcut agar kerja lebih cepat.',
-    ctaLabel: 'Mulai Belajar',
-    href: '/login?buy=excel',
-    featured: false,
-    highlights: [
-      'Materi step-by-step dari basic',
-      'Studi kasus pekerjaan admin nyata',
-      'Shortcut & trik olah data cepat',
-      'Akses selamanya, bebas diulang',
-    ],
-  },
-  {
-    id: 'template-keuangan',
-    number: 2,
-    title: 'Template Keuangan & Bisnis',
-    subtitle:
-      'Paket all-in laporan keuangan otomatis siap pakai untuk UMKM, freelancer, dan bisnis kecil.',
-    ctaLabel: 'Paling Laris',
-    href: '/login?buy=accounting',
-    featured: true,
-    highlights: [
-      'Otomatisasi jurnal ke laporan keuangan',
-      'Tinggal isi angka, rumus sudah berjalan',
-      'Rapi untuk laporan partner & investor',
-      'Update template gratis selamanya',
-    ],
-  },
-  {
-    id: 'cv-karier',
-    number: 3,
-    title: 'CV & Persiapan Karier',
-    subtitle:
-      'Berkas lengkap lamaran kerja: CV ATS-friendly, portofolio, surat lamaran, body email, hingga contekan wawancara.',
-    ctaLabel: 'Mulai Belajar',
-    href: '/login?buy=career',
-    featured: false,
-    highlights: [
-      'Template CV & portofolio ATS-friendly',
-      'Surat lamaran & body email profesional',
-      'Contekan jawaban interview HR & user',
-      'Job Tracker untuk memantau lamaran',
-    ],
-  },
-  {
-    id: 'bundling-all-in',
-    number: 4,
-    title: 'Bundling Semua Produk Eduwikan',
-    subtitle:
-      'Paket hemat lengkap berisi seluruh produk unggulan Eduwikan: kelas Belajar Excel dari 0, Template Keuangan & Bisnis, serta paket CV & Persiapan Karier.',
-    ctaLabel: 'Ambil Paket Bundling',
-    href: 'https://wa.me/6285182402358?text=Halo%20Admin%20Eduwikan%2C%20saya%20mau%20pesan%20Paket%20Bundling%20Semua%20Produk%20Eduwikan.id',
-    featured: false,
-    bundle: true,
-    highlights: [
-      'Akses penuh Kelas Belajar Excel dari 0',
-      'Semua Template Keuangan & Bisnis otomatis',
-      'Paket lengkap CV, Portofolio & Persiapan Karier',
-      'Lebih hemat & akses selamanya untuk semua materi',
-    ],
-  },
-  {
-    id: 'otomatisasi-jurnal',
-    number: 5,
-    title: 'Otomatisasi Arus Kas & Rekap Usaha',
-    subtitle:
-      'Bagian dari paket Template Bisnis: pantau pemasukan, pengeluaran, dan laba bersih tanpa perlu paham akuntansi rumit.',
-    ctaLabel: 'Lihat Detail',
-    href: '/login?buy=accounting',
-    featured: false,
-  },
-  {
-    id: 'konsultasi-modul',
-    number: 6,
-    title: 'Konsultasi Pemilihan Produk',
-    subtitle:
-      'Masih ragu memilih modul atau template yang paling cocok untuk kebutuhan kerja maupun usahamu? Tanya admin langsung.',
-    ctaLabel: 'Tanya Admin',
-    href: 'https://wa.me/6285182402358',
-    featured: false,
-  },
-];
+/** The bundle has no checkout of its own, so the admin handles it on WhatsApp. */
+export const BUNDLE = {
+  href: 'https://wa.me/6285182402358?text=Halo%20Admin%20Eduwikan%2C%20saya%20mau%20pesan%20Paket%20Bundling%20Semua%20Produk%20Eduwikan.id',
+};
 
 export const TESTIMONIALS = [
   {

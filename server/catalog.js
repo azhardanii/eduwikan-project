@@ -2,7 +2,7 @@ import { readProduct, syncedFields } from './mayarCatalog.js';
 import { assignPurchase, review } from './affiliates.js';
 import { quizSchema } from './quiz.js';
 import { z } from 'zod';
-import { reservedSlugs } from './site.js';
+import { homeChoice, homeVersions, reservedSlugs } from './site.js';
 import { db, id, title, check, admins, audit } from './common.js';
 const file = z.object({ fileId: z.uuid(), name: title, size: z.number().int().positive() }).nullable();
 const video = z
@@ -69,7 +69,8 @@ async function checkSlug(tx, slug, self) {
   check(!user, 409, 'Alamat "' + slug + '" sudah dipakai ' + user + '. Pilih alamat lain.');
 }
 const landing = z.object({
-  productId: id,
+  // Without a product, the page is meant as the home page.
+  productId: id.nullable(),
   title,
   fileId: z.uuid(),
   slug: z.string().trim().toLowerCase().max(60).optional(),
@@ -123,19 +124,26 @@ export async function change(req, res) {
           });
         }
       } else if (kind === 'landings') {
-        if (deleting) await tx.landingPage.delete({ where: { id: key } });
+        if (deleting) {
+          check((await homeChoice(tx)) !== key, 409, 'Halaman ini sedang jadi halaman utama. Pilih halaman utama lain dulu.');
+          await tx.landingPage.delete({ where: { id: key } });
+        }
         else {
           const row = landing.parse(body);
           if (row.slug) await checkSlug(tx, row.slug, key);
           else {
-            const owner = await tx.product.findUniqueOrThrow({ where: { id: row.productId } });
-            const start = slugify(owner.slug || owner.short).slice(0, 54).replace(/-+$/, '') || 'produk';
+            const owner = row.productId && (await tx.product.findUniqueOrThrow({ where: { id: row.productId } }));
+            const start = owner ? slugify(owner.slug || owner.short).slice(0, 54).replace(/-+$/, '') || 'produk' : 'utama';
             let n = 1;
             while (await slugUser(tx, start + '-' + n, key)) n++;
             row.slug = start + '-' + n;
           }
           await tx.landingPage.upsert({ where: { id: key }, create: { id: key, ...row }, update: row });
         }
+      } else if (kind === 'settings' && key === 'home' && !deleting) {
+        const value = id.parse(body.value);
+        if (!homeVersions.includes(value)) await tx.landingPage.findFirstOrThrow({ where: { id: value, productId: null } });
+        await tx.setting.upsert({ where: { id: key }, create: { id: key, value }, update: { value } });
       } else if (kind === 'access') {
         check(key !== 'career-tools');
         if (deleting) await tx.material.delete({ where: { id: key, builtIn: false } });

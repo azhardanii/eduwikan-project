@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { ArrowRight, CheckCircle2, ShoppingBag } from 'lucide-react';
 import { linkProps } from '../../router';
 import { formatRupiah } from '../../data/appData';
 import { ACCESS_TYPES } from '../../data/catalog';
-import { Footer, Navbar, buyProduct } from './V1Page';
+import { buyProduct, useCatalog } from '../../components/useCatalog';
+import { Footer, Navbar } from './V1Page';
 
 const HOME_TITLE = 'Eduwikan.id: Belajar Excel, Template Bisnis & Persiapan Karier';
 
@@ -134,17 +135,7 @@ function Detail({ product, others }) {
 }
 
 export function ProductPage({ slug, onOpenLogin }) {
-  const [products, setProducts] = useState(null);
-  useEffect(() => {
-    let active = true;
-    fetch('/api/products')
-      .then((res) => (res.ok ? res.json() : Promise.reject(Error('Catalog unavailable'))))
-      .then((rows) => active && setProducts(rows))
-      .catch(() => active && setProducts(false));
-    return () => {
-      active = false;
-    };
-  }, []);
+  const products = useCatalog();
   const product = products && products.find((p) => p.slug === slug.toLowerCase() || p.id === slug);
   useEffect(() => {
     if (product) document.title = product.title + ' | Eduwikan';
